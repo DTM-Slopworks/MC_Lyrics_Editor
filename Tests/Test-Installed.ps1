@@ -124,7 +124,7 @@ Check 'http is left alone' $prefix.Invoke($null, @('HTTP://a.com')) 'HTTP://a.co
 Check 'missing prefix becomes https' $prefix.Invoke($null, @('genius.com/a')) 'https://genius.com/a'
 
 # Adding a site through its window
-$window = [Activator]::CreateInstance($type.Assembly.GetType('MC_Lyrics_Editor.NewSearchProvider'), [object[]]@($plugin))
+$window = $type.Assembly.GetType('MC_Lyrics_Editor.NewSearchProvider').GetConstructor(@($type)).Invoke(@($plugin.PSObject.BaseObject))
 $window.Show()
 $window.txtName.Text = 'Typed'; $window.txtURL.Text = 'typed.com/[Name]'; $window.chkRemoveSpaces.Checked = $true
 Check 'remove spaces box is inside the window' ($window.chkRemoveSpaces.Bottom -lt $window.ClientSize.Height) $true
