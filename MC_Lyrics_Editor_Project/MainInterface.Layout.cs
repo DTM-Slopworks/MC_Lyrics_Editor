@@ -411,7 +411,7 @@ namespace MC_Lyrics_Editor
                 else
                 {
                     bool input = control is TextBox || control is ComboBox;
-                    control.BackColor = input && control != txtLyricsEditor ? theme.Button : inner;
+                    control.BackColor = input && control != txtLyricsEditor ? (theme.IsDark ? theme.Button : theme.Surface) : inner;
                     control.ForeColor = "caption".Equals(control.Tag) ? theme.Muted : theme.Text;
                     ColorControls(control, inner, renderer);
                 }

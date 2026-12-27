@@ -210,7 +210,7 @@ $bad = foreach ($skin in $skins) {
 Check 'every skin can be read' ($bad -join ', ') ''
 $mc.Skin.Clear()
 Call 'ApplyTheme' @() | Out-Null
-Check 'has colors without a skin' $list.BackColor.Name 'ff000000'
+Check 'has colors without a skin' $list.BackColor.ToArgb() ([Drawing.Color]::Black.ToArgb())
 Set-Field '_custom1' ''
 Set-Field '_custom2' ''
 
