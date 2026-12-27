@@ -49,6 +49,13 @@ public class FakeMediaCenter {
         Lists.P = new FakePlaylist { Files = Now };
     }
     public void EnableSkinning(int i) { }
+    // Colors are blue-green-red, as Media Center returns them
+    public int TreeBack = 0x1A1213, TreeText = 0xDCD5D5;
+    public int GetSkinInfo(string item, string attribute) {
+        if (item == "Tree" && attribute == "BackColor") return TreeBack;
+        if (item == "Tree" && attribute == "TextColor") return TreeText;
+        return -1;
+    }
     public FakeFiles CreateFiles() { return new FakeFiles(); }
     public FakeFiles GetCurPlaylist() { return Now; }
     public FakeFields GetFields() { return F; }
@@ -74,6 +81,9 @@ function Set-Field($name, $value) { $type.GetField($name, $private).SetValue($pl
 $mc = New-Object FakeMediaCenter
 # The track list can only select a track once it is in a window, so host the plugin before Init
 $form = New-Object Windows.Forms.Form
+# Media Center gives the plugin's window black and gray, whatever the skin's own colors are
+$form.BackColor = [Drawing.Color]::Black
+$form.ForeColor = [Drawing.Color]::Gray
 $form.Controls.Add($plugin)
 $form.Show()
 $plugin.Init($mc)
@@ -94,6 +104,65 @@ $list.Items[0].Selected = $true
 $list.Items[1].Selected = $true
 [Windows.Forms.Application]::DoEvents()
 Check 'lyrics are saved on changing track' ($mc.Now.List | Where-Object Lyrics -eq 'Be excellent' | Measure-Object).Count 1
+
+# Track fields are saved without pressing Enter
+$list.Items[0].Selected = $true
+$edited = $mc.Now.List | Where-Object Name -eq (Get-Field 'txtName').Text
+(Get-Field 'txtArtist').Text = 'Bill & Ted'
+(Get-Field 'txtAlbum').Text = 'Bogus Journey'
+$list.Items[1].Selected = $true
+[Windows.Forms.Application]::DoEvents()
+Check 'artist and album are saved on changing track' "$($edited.Artist)|$($edited.Album)" 'Bill & Ted|Bogus Journey'
+(Get-Field 'txtArtist').Text = 'Not this'
+$other = $mc.Now.List | Where-Object Name -eq (Get-Field 'txtName').Text
+Call 'btnPrevNoSave_Click' @($null, $null) | Out-Null
+[Windows.Forms.Application]::DoEvents()
+Check 'moving without saving keeps the old artist' $other.Artist 'Wyld Stallyns'
+Set-Field 'updateFile' $true
+
+# Layout and colors
+function Get-Controls($parent) { foreach ($c in $parent.Controls) { $c; Get-Controls $c } }
+function Test-Fit($width, $height) {
+    $plugin.Size = New-Object Drawing.Size $width, $height
+    [Windows.Forms.Application]::DoEvents()
+    $cut = foreach ($c in Get-Controls $plugin) {
+        if (-not $c.Visible) { continue }
+        if (($c -is [Windows.Forms.Button] -or $c -is [Windows.Forms.Label]) -and $c.Width -lt $c.PreferredSize.Width) { $c.Text }
+        if ($c -is [Windows.Forms.ToolStrip] -and $c -isnot [Windows.Forms.StatusStrip]) {
+            foreach ($i in $c.Items) { if ($i.Available -and ($i.Placement -ne 'Main' -or $i.Bounds.Right -gt $c.Width -or $i.Bounds.Bottom -gt $c.Height)) { $i.Text } }
+        }
+    }
+    Check "no text is cut off at ${width}x$height" ($cut -join ', ') ''
+}
+function Save-Picture($name) {
+    New-Item screenshots -ItemType Directory -Force | Out-Null
+    $picture = New-Object Drawing.Bitmap $plugin.Width, $plugin.Height
+    $plugin.DrawToBitmap($picture, (New-Object Drawing.Rectangle 0, 0, $plugin.Width, $plugin.Height))
+    $picture.Save("$pwd\screenshots\$name-$([IntPtr]::Size * 8)bit.png")
+}
+foreach ($n in 1..40) {
+    $f = New-Object FakeFile "Track $n with quite a long name to see where it ends", $(if ($n % 3) { "Be excellent to each other`r`nParty on, dudes" } else { '' })
+    [FakeFiles]::Library[$f.Filename] = $f
+    $mc.Now.AddFile($f.Filename)
+}
+Set-Field '_custom1' 'Album Artist'
+Set-Field '_custom2' 'Composer'
+Call 'btnRefresh_Click' @($null, $null) | Out-Null
+Call 'ShowOptions' @() | Out-Null
+$list.Items[4].Selected = $true
+Check 'uses the skin colors' $plugin.BackColor.ToArgb() ([Drawing.Color]::FromArgb(0x13, 0x12, 0x1A).ToArgb())
+Test-Fit 900 560
+Save-Picture 'dark-small'
+Test-Fit 1624 950
+Save-Picture 'dark-large'
+$mc.TreeBack = 0xF0F0F0; $mc.TreeText = 0x202020
+Call 'ApplyTheme' @() | Out-Null
+Save-Picture 'light'
+$mc.TreeBack = 0; $mc.TreeText = 0
+Call 'ApplyTheme' @() | Out-Null
+Check 'unreadable skin colors are not used' $plugin.ForeColor.ToArgb() ([Drawing.Color]::Gray.ToArgb())
+Set-Field '_custom1' ''
+Set-Field '_custom2' ''
 
 # Settings (#1)
 $registry = [Activator]::CreateInstance($type.Assembly.GetType('Utility.ModifyRegistry.ModifyRegistry'))

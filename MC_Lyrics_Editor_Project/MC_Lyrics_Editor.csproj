@@ -88,6 +88,10 @@
     <Compile Include="MainInterface.Designer.cs">
       <DependentUpon>MainInterface.cs</DependentUpon>
     </Compile>
+    <Compile Include="MainInterface.Layout.cs">
+      <DependentUpon>MainInterface.cs</DependentUpon>
+    </Compile>
+    <Compile Include="SkinTheme.cs" />
     <Compile Include="MCFileA.cs" />
     <Compile Include="MCFileN.cs" />
     <Compile Include="MediaCenter.cs" />
