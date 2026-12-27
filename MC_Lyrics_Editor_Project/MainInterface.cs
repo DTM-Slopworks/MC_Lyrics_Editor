@@ -3249,11 +3249,14 @@ namespace MC_Lyrics_Editor
              * held nothing but bracketed text are removed entirely.
              */
 
-            string lineBreak = testString.Contains("\r\n") ? "\r\n" : "\n";
-            List<string> keptLines = new List<string>();
+            //Lines are at the even positions, with the line break that followed each one after it
+            string[] parts = Regex.Split(testString, "(\r\n|\r|\n)");
+            StringBuilder result = new StringBuilder();
+            bool firstLine = true;
 
-            foreach (string line in testString.Split(new string[] { lineBreak }, StringSplitOptions.None))
+            for (int i = 0; i < parts.Length; i += 2)
             {
+                string line = parts[i];
                 string stripped = line;
                 string previous;
 
@@ -3266,10 +3269,16 @@ namespace MC_Lyrics_Editor
                 while (stripped != previous);
 
                 if (stripped == line || stripped.Trim() != "")
-                    keptLines.Add(stripped);
+                {
+                    if (!firstLine)
+                        result.Append(parts[i - 1]);
+
+                    result.Append(stripped);
+                    firstLine = false;
+                }
             }
 
-            return string.Join(lineBreak, keptLines.ToArray());
+            return result.ToString();
         }
 
         private string SetInstrumental()

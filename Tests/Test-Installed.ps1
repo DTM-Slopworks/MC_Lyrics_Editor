@@ -138,6 +138,7 @@ Check 'keeps text between brackets' (Call 'DoStripBracketedText' @('[Bill] party
 Check 'keeps text between braces' (Call 'DoStripBracketedText' @('{a} b {c}')) ' b '
 Check 'keeps text between parentheses' (Call 'DoStripBracketedText' @('(a) b (c)')) ' b '
 Check 'removes bracket-only lines' (Call 'DoStripBracketedText' @("[Verse]`r`nla la`r`n`r`n[Chorus] [x2]`r`nda da`r`n[End]")) "la la`r`n`r`nda da"
+Check 'removes bracket-only lines with mixed line breaks' (Call 'DoStripBracketedText' @("[Verse]`nla`r`n[x2]`rda`n[End]")) "la`rda"
 Check 'removes nested brackets' (Call 'DoStripBracketedText' @('a [b [c] d]')) 'a '
 
 # Sentence case (#5)
