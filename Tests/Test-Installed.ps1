@@ -48,7 +48,8 @@ public class FakeMediaCenter {
         foreach (FakeFile f in new[] { new FakeFile("One", "HELLO"), new FakeFile("Two", "") }) { FakeFiles.Library[f.Filename] = f; Now.AddFile(f.Filename); }
         Lists.P = new FakePlaylist { Files = Now };
     }
-    public void EnableSkinning(int i) { }
+    public int Skinning = 1;
+    public void EnableSkinning(int i) { Skinning = i; }
     // Colors are blue-green-red, as Media Center returns them
     // A missing color is black here, as it has been in Media Center
     public Dictionary<string,string> Skin = new Dictionary<string,string>();
@@ -101,6 +102,7 @@ $plugin.Init($mc)
 [Windows.Forms.Application]::DoEvents()
 
 Check 'loads after Init' $plugin.Enabled $true
+Check 'leaves Media Center skinning off' $mc.Skinning 0
 Check 'lists the tracks' (Get-Field 'lstvFileList').Items.Count 2
 Check 'data folder is created' (Test-Path "$env:APPDATA\Lyrics Editor") $true
 Check 'spell check is available' (Get-Field 'SpellCheckingDictionary').DictionaryFolder.EndsWith('\Dictionary\') $true

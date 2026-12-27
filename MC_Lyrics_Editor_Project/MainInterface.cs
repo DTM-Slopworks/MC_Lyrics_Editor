@@ -701,13 +701,14 @@ namespace MC_Lyrics_Editor
             {
                 //this.mediaCenterReference = mediaCenterReference;
                 this.mediaCenterReference = new IMJAutomation(mediaCenterRef);
+                //Media Center's own skinning stays off, so that SkinTheme alone colors the plugin and
+                //the windows and menus it opens later. This may also affect Media Center's own windows.
                 this.mediaCenterReference.EnableSkinning(0);
                 InitializeComponent();
                 hostBack = this.BackColor;
                 hostText = this.ForeColor;
                 BuildLayout();
                 ApplyTheme();
-                this.mediaCenterReference.EnableSkinning(1);
             }
             catch (Exception e)
             {
