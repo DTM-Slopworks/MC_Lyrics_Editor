@@ -33,15 +33,18 @@ jobs:
       - name: Install it next to a stand-in Media Center
         shell: pwsh
         run: |
-          foreach ($view in 'Registry64', 'Registry32') {
-            [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view).CreateSubKey('Software\JRiver\Media Center 36') | Out-Null
-          }
+          # 36 is found by its own key, and 35 only by its entry in Windows' list of installed apps
+          $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
+          $machine.CreateSubKey('Software\J. River\Media Center 36').SetValue('Installed', 'yes')
+          $machine.CreateSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\Media Center 35 (64-bit)') | Out-Null
           $setup = Start-Process Installer\Output\LyricsEditorSetup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log' -Wait -PassThru
           Get-Content setup.log | Select-Object -Last 25
           if ($setup.ExitCode) { exit 1 }
           foreach ($view in 'Registry64', 'Registry32') {
-            $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view).OpenSubKey('Software\JRiver\Media Center 36\Plugins\Interface\Lyrics Editor')
-            if ($key.GetValue('ProdID') -ne 'LyricsEditor_MCPlugin.CSLyricsEditor') { throw "Not registered with Media Center in $view" }
+            foreach ($version in 35, 36) {
+              $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view).OpenSubKey("Software\J. River\Media Center $version\Plugins\Interface\Lyrics Editor")
+              if (-not $key -or $key.GetValue('ProdID') -ne 'LyricsEditor_MCPlugin.CSLyricsEditor') { throw "Not registered with Media Center $version in $view" }
+            }
           }
 
       - name: Test the installed plugin (64-bit)
@@ -62,10 +65,12 @@ jobs:
           Start-Process $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
           foreach ($view in 'Registry64', 'Registry32') {
             $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view)
-            if ($machine.OpenSubKey('Software\JRiver\Media Center 36\Plugins\Interface\Lyrics Editor')) { throw "Media Center entry left in $view" }
+            foreach ($version in 35, 36) {
+              if ($machine.OpenSubKey("Software\J. River\Media Center $version\Plugins")) { throw "Media Center $version entry left in $view" }
+            }
             if ($machine.OpenSubKey('Software\Classes\LyricsEditor_MCPlugin.CSLyricsEditor')) { throw "COM entry left in $view" }
-            if (-not $machine.OpenSubKey('Software\JRiver\Media Center 36')) { throw "Media Center's own key was removed in $view" }
           }
+          if (-not [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64').OpenSubKey('Software\J. River\Media Center 36')) { throw "Media Center's own key was removed" }
 
       - uses: actions/upload-artifact@v6
         with:

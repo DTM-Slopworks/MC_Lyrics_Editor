@@ -29,7 +29,9 @@ Source: "{#BuildDir}\Dictionary\*.dic"; DestDir: "{app}\Dictionary"; Flags: igno
 const
   { Must match the ProgId in MainInterface.cs }
   PluginProgId = 'LyricsEditor_MCPlugin.CSLyricsEditor';
-  JRiverKey = 'Software\JRiver';
+  { With the dot and space. The J. River forum shows this as 'JRiver', which is not the real key. }
+  JRiverKey = 'Software\J. River';
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
 
 function InitializeSetup(): Boolean;
 begin
@@ -54,35 +56,96 @@ begin
     SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
 end;
 
-{ Adds or removes the plugin for each Media Center version found, and returns how many there were }
-function UpdateMediaCenters(RootKey: Integer; Install: Boolean): Integer;
+{ Adds names like 'Media Center 36' found under a registry key, ignoring endings such as ' (64-bit)' }
+procedure FindVersions(RootKey: Integer; Key: String; Versions: TStringList);
 var
   Names: TArrayOfString;
-  Key: String;
-  I: Integer;
+  Version: String;
+  I, Last: Integer;
 begin
-  Result := 0;
-  if not RegGetSubkeyNames(RootKey, JRiverKey, Names) then
+  if not RegGetSubkeyNames(RootKey, Key, Names) then
     Exit;
 
   for I := 0 to GetArrayLength(Names) - 1 do
     if Pos('Media Center ', Names[I]) = 1 then
     begin
-      Key := JRiverKey + '\' + Names[I] + '\Plugins\Interface\{#AppName}';
-      if Install then
-      begin
-        if RegWriteDWordValue(RootKey, Key, 'IVersion', 1) and
-           RegWriteDWordValue(RootKey, Key, 'PluginMode', 1) and
-           RegWriteStringValue(RootKey, Key, 'ProdID', PluginProgId) and
-           RegWriteStringValue(RootKey, Key, 'Company', 'DTM Slopworks') and
-           RegWriteStringValue(RootKey, Key, 'Version', '{#AppVersion}') and
-           RegWriteStringValue(RootKey, Key, 'URL', '') and
-           RegWriteStringValue(RootKey, Key, 'Copyright', 'DTM Slopworks') then
-          Result := Result + 1;
-      end
-      else
-        RegDeleteKeyIncludingSubkeys(RootKey, Key);
+      Last := Length('Media Center ');
+      while (Last < Length(Names[I])) and (Names[I][Last + 1] >= '0') and (Names[I][Last + 1] <= '9') do
+        Last := Last + 1;
+      Version := Copy(Names[I], 1, Last);
+      if (Last > Length('Media Center ')) and (Versions.IndexOf(Version) < 0) then
+        Versions.Add(Version);
     end;
+end;
+
+function AddPlugin(RootKey: Integer; Version: String): Boolean;
+var
+  Key: String;
+begin
+  Key := JRiverKey + '\' + Version + '\Plugins\Interface\{#AppName}';
+  Log('Adding the plugin to ' + Key);
+  Result :=
+    RegWriteDWordValue(RootKey, Key, 'IVersion', 1) and
+    RegWriteDWordValue(RootKey, Key, 'PluginMode', 1) and
+    RegWriteStringValue(RootKey, Key, 'ProdID', PluginProgId) and
+    RegWriteStringValue(RootKey, Key, 'Company', 'DTM Slopworks') and
+    RegWriteStringValue(RootKey, Key, 'Version', '{#AppVersion}') and
+    RegWriteStringValue(RootKey, Key, 'URL', '') and
+    RegWriteStringValue(RootKey, Key, 'Copyright', 'DTM Slopworks');
+end;
+
+{ Adds the plugin to each installed Media Center, and returns how many there were, or -1 on failure }
+function AddToMediaCenters(): Integer;
+var
+  Versions: TStringList;
+  I: Integer;
+begin
+  Versions := TStringList.Create;
+  try
+    FindVersions(HKLM32, JRiverKey, Versions);
+    FindVersions(HKLM32, UninstallKey, Versions);
+    if IsWin64 then
+    begin
+      FindVersions(HKLM64, JRiverKey, Versions);
+      FindVersions(HKLM64, UninstallKey, Versions);
+    end;
+
+    Result := Versions.Count;
+    { Both places, because a version can be installed as 32-bit or 64-bit }
+    for I := 0 to Versions.Count - 1 do
+    begin
+      if not AddPlugin(HKLM32, Versions[I]) then
+        Result := -1;
+      if IsWin64 then
+        if not AddPlugin(HKLM64, Versions[I]) then
+          Result := -1;
+    end;
+  finally
+    Versions.Free;
+  end;
+end;
+
+procedure RemoveFromMediaCenters(RootKey: Integer);
+var
+  Versions: TStringList;
+  Key: String;
+  I: Integer;
+begin
+  Versions := TStringList.Create;
+  try
+    FindVersions(RootKey, JRiverKey, Versions);
+    for I := 0 to Versions.Count - 1 do
+    begin
+      Key := JRiverKey + '\' + Versions[I];
+      RegDeleteKeyIncludingSubkeys(RootKey, Key + '\Plugins\Interface\{#AppName}');
+      { Tidy up keys that only this setup needed }
+      RegDeleteKeyIfEmpty(RootKey, Key + '\Plugins\Interface');
+      RegDeleteKeyIfEmpty(RootKey, Key + '\Plugins');
+      RegDeleteKeyIfEmpty(RootKey, Key);
+    end;
+  finally
+    Versions.Free;
+  end;
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -94,18 +157,18 @@ begin
     Exit;
 
   Registered := RunRegAsm(False, '/codebase /silent');
-  Found := UpdateMediaCenters(HKLM32, True);
   if IsWin64 then
-  begin
     Registered := RunRegAsm(True, '/codebase /silent') and Registered;
-    Found := Found + UpdateMediaCenters(HKLM64, True);
-  end;
+  Found := AddToMediaCenters();
 
   if not Registered then
     SuppressibleMsgBox('Windows could not register the plugin, so Media Center will not be able to load it.',
       mbError, MB_OK, IDOK)
   else if Found = 0 then
-    SuppressibleMsgBox('No installed Media Center was found. Install Media Center, then run this setup again.',
+    SuppressibleMsgBox('No installed JRiver Media Center was found. Install Media Center, then run this setup again.',
+      mbError, MB_OK, IDOK)
+  else if Found < 0 then
+    SuppressibleMsgBox('The plugin could not be added to Media Center''s list of plugins.',
       mbError, MB_OK, IDOK);
 end;
 
@@ -115,10 +178,10 @@ begin
     Exit;
 
   RunRegAsm(False, '/unregister /silent');
-  UpdateMediaCenters(HKLM32, False);
+  RemoveFromMediaCenters(HKLM32);
   if IsWin64 then
   begin
     RunRegAsm(True, '/unregister /silent');
-    UpdateMediaCenters(HKLM64, False);
+    RemoveFromMediaCenters(HKLM64);
   end;
 end;
