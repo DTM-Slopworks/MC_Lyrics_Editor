@@ -31,6 +31,7 @@ const
   PluginProgId = 'LyricsEditor_MCPlugin.CSLyricsEditor';
   { With the dot and space. The J. River forum shows this as 'JRiver', which is not the real key. }
   JRiverKey = 'Software\J. River';
+  OldProduct = 'Media Jukebox';
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
 
 function InitializeSetup(): Boolean;
@@ -78,11 +79,12 @@ begin
     end;
 end;
 
-function AddPlugin(RootKey: Integer; Version: String): Boolean;
+{ Product is the name of J. River's registry key, such as 'Media Center 35' or the older 'Media Jukebox' }
+function AddPlugin(RootKey: Integer; Product: String): Boolean;
 var
   Key: String;
 begin
-  Key := JRiverKey + '\' + Version + '\Plugins\Interface\{#AppName}';
+  Key := JRiverKey + '\' + Product + '\Plugins\Interface\{#AppName}';
   Log('Adding the plugin to ' + Key);
   Result :=
     RegWriteDWordValue(RootKey, Key, 'IVersion', 1) and
@@ -98,6 +100,7 @@ end;
 function AddToMediaCenters(): Integer;
 var
   Versions: TStringList;
+  UsesOldKey: Boolean;
   I: Integer;
 begin
   Versions := TStringList.Create;
@@ -110,7 +113,20 @@ begin
       FindVersions(HKLM64, UninstallKey, Versions);
     end;
 
+    { The first Media Centers were 32-bit and kept their plugins under 'Media Jukebox', without a version }
+    UsesOldKey := RegKeyExists(HKLM32, JRiverKey + '\' + OldProduct);
+    for I := 0 to Versions.Count - 1 do
+      if StrToIntDef(Copy(Versions[I], Length('Media Center ') + 1, 9), 0) < 16 then
+        UsesOldKey := True;
+
     Result := Versions.Count;
+    if UsesOldKey then
+    begin
+      Result := Result + 1;
+      if not AddPlugin(HKLM32, OldProduct) then
+        Result := -1;
+    end;
+
     { Both places, because a version can be installed as 32-bit or 64-bit }
     for I := 0 to Versions.Count - 1 do
     begin
@@ -148,6 +164,22 @@ begin
   end;
 end;
 
+{ Leaves the Options key below it alone, because that holds settings saved by version 2.14 and earlier }
+procedure RemoveFromOldKey();
+var
+  Key: String;
+begin
+  Key := JRiverKey + '\' + OldProduct + '\Plugins\Interface\{#AppName}';
+  RegDeleteValue(HKLM32, Key, 'IVersion');
+  RegDeleteValue(HKLM32, Key, 'PluginMode');
+  RegDeleteValue(HKLM32, Key, 'ProdID');
+  RegDeleteValue(HKLM32, Key, 'Company');
+  RegDeleteValue(HKLM32, Key, 'Version');
+  RegDeleteValue(HKLM32, Key, 'URL');
+  RegDeleteValue(HKLM32, Key, 'Copyright');
+  RegDeleteKeyIfEmpty(HKLM32, Key);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Registered: Boolean;
@@ -179,6 +211,7 @@ begin
 
   RunRegAsm(False, '/unregister /silent');
   RemoveFromMediaCenters(HKLM32);
+  RemoveFromOldKey();
   if IsWin64 then
   begin
     RunRegAsm(True, '/unregister /silent');

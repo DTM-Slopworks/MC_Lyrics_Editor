@@ -37,6 +37,9 @@ jobs:
           $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
           $machine.CreateSubKey('Software\J. River\Media Center 36').SetValue('Installed', 'yes')
           $machine.CreateSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\Media Center 35 (64-bit)') | Out-Null
+          # An old Media Center, with settings saved by Lyrics Editor 2.14
+          $old = 'Software\J. River\Media Jukebox\Plugins\Interface\Lyrics Editor'
+          [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32').CreateSubKey("$old\Options").SetValue('KEEP', 'yes')
           $setup = Start-Process Installer\Output\LyricsEditorSetup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log' -Wait -PassThru
           Get-Content setup.log | Select-Object -Last 25
           if ($setup.ExitCode) { exit 1 }
@@ -46,6 +49,8 @@ jobs:
               if (-not $key -or $key.GetValue('ProdID') -ne 'LyricsEditor_MCPlugin.CSLyricsEditor') { throw "Not registered with Media Center $version in $view" }
             }
           }
+          $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32').OpenSubKey($old)
+          if ($key.GetValue('ProdID') -ne 'LyricsEditor_MCPlugin.CSLyricsEditor') { throw 'Not registered with old Media Centers' }
 
       - name: Test the installed plugin (64-bit)
         shell: cmd
@@ -71,6 +76,9 @@ jobs:
             if ($machine.OpenSubKey('Software\Classes\LyricsEditor_MCPlugin.CSLyricsEditor')) { throw "COM entry left in $view" }
           }
           if (-not [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64').OpenSubKey('Software\J. River\Media Center 36')) { throw "Media Center's own key was removed" }
+          $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32').OpenSubKey('Software\J. River\Media Jukebox\Plugins\Interface\Lyrics Editor')
+          if ($key.GetValue('ProdID')) { throw 'Old Media Center entry left behind' }
+          if ($key.OpenSubKey('Options').GetValue('KEEP') -ne 'yes') { throw 'Old settings were removed' }
 
       - uses: actions/upload-artifact@v6
         with:
