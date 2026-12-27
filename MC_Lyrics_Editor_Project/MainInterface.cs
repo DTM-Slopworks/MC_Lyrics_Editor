@@ -3250,6 +3250,8 @@ namespace MC_Lyrics_Editor
 
         public void SpellCheck(string testString)
         {
+            SkinWindow(SpellChecker.SuggestionForm);
+            SpellChecker.SuggestionForm.HighlightColor = theme.Warning;
             SpellChecker.Text = testString;
             SpellChecker.SpellCheck();
         }

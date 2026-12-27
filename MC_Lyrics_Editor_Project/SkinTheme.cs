@@ -134,6 +134,9 @@ namespace MC_Lyrics_Editor
             return Contrast(color, Surface) >= 2 ? color : Text;
         }
 
+        //Marks a misspelled word
+        public Color Warning { get { return Legible(Color.Red, IsDark ? Button : Surface, 3); } }
+
         //Media Center gives colors as blue, green, red
         private static Color? ToColor(int color)
         {
@@ -196,6 +199,14 @@ namespace MC_Lyrics_Editor
 
         private void DrawFrame(Graphics graphics)
         {
+            //Windows draws a switched-off list light gray, whatever its colors are
+            if (!Enabled)
+            {
+                graphics.Clear(BackColor);
+                TextRenderer.DrawText(graphics, Text, Font, new Rectangle(1, 0, Width, Height),
+                    SkinTheme.Mix(BackColor, ForeColor, 0.4), TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            }
+
             int arrowWidth = SystemInformation.VerticalScrollBarWidth + 2;
             Rectangle arrow = new Rectangle(Width - arrowWidth, 0, arrowWidth, Height);
             using (Brush brush = new SolidBrush(BackColor))
@@ -203,7 +214,7 @@ namespace MC_Lyrics_Editor
 
             int size = Math.Max(3, Height / 7);
             int x = arrow.X + arrow.Width / 2, y = (Height - size) / 2;
-            using (Brush brush = new SolidBrush(ForeColor))
+            using (Brush brush = new SolidBrush(Enabled ? ForeColor : BorderColor))
                 graphics.FillPolygon(brush, new Point[] { new Point(x - size, y), new Point(x + size, y), new Point(x, y + size) });
             using (Pen pen = new Pen(BorderColor))
                 graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
@@ -234,6 +245,7 @@ namespace MC_Lyrics_Editor
         }
 
         protected override void OnRenderButtonBackground(ToolStripItemRenderEventArgs e) { DrawButton(e); }
+        protected override void OnRenderDropDownButtonBackground(ToolStripItemRenderEventArgs e) { DrawButton(e); }
         protected override void OnRenderSplitButtonBackground(ToolStripItemRenderEventArgs e)
         {
             DrawButton(e);

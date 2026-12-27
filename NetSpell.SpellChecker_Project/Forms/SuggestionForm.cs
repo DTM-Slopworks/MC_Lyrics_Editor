@@ -32,14 +32,19 @@ namespace NetSpell.SpellChecker.Forms
 		private System.Windows.Forms.Label ReplaceLabel;
 		private System.Windows.Forms.TextBox ReplacementWord;
 		private NetSpell.SpellChecker.Spelling SpellChecker;
-		private System.Windows.Forms.StatusBar spellStatus;
-		private System.Windows.Forms.StatusBarPanel statusPaneCount;
-		private System.Windows.Forms.StatusBarPanel statusPaneIndex;
-		private System.Windows.Forms.StatusBarPanel statusPaneWord;
+		private System.Windows.Forms.StatusStrip spellStatus;
+		private System.Windows.Forms.ToolStripStatusLabel statusPaneCount;
+		private System.Windows.Forms.ToolStripStatusLabel statusPaneIndex;
+		private System.Windows.Forms.ToolStripStatusLabel statusPaneWord;
 		private System.Windows.Forms.ListBox SuggestionList;
 		private System.Windows.Forms.Label SuggestionsLabel;
 		private System.Windows.Forms.RichTextBox TextBeingChecked;
 		private System.Windows.Forms.Label TextLabel;
+
+		/// <summary>
+		///     The color of the word being checked
+		/// </summary>
+		public Color HighlightColor = Color.Red;
 
 		/// <summary>
 		///     Default Constructor
@@ -160,15 +165,12 @@ namespace NetSpell.SpellChecker.Forms
             this.CancelBtn = new System.Windows.Forms.Button();
             this.TextBeingChecked = new System.Windows.Forms.RichTextBox();
             this.TextLabel = new System.Windows.Forms.Label();
-            this.spellStatus = new System.Windows.Forms.StatusBar();
-            this.statusPaneWord = new System.Windows.Forms.StatusBarPanel();
-            this.statusPaneCount = new System.Windows.Forms.StatusBarPanel();
-            this.statusPaneIndex = new System.Windows.Forms.StatusBarPanel();
+            this.spellStatus = new System.Windows.Forms.StatusStrip();
+            this.statusPaneWord = new System.Windows.Forms.ToolStripStatusLabel();
+            this.statusPaneCount = new System.Windows.Forms.ToolStripStatusLabel();
+            this.statusPaneIndex = new System.Windows.Forms.ToolStripStatusLabel();
             this.OptionsButton = new System.Windows.Forms.Button();
             this.AddButton = new System.Windows.Forms.Button();
-            ((System.ComponentModel.ISupportInitialize)(this.statusPaneWord)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.statusPaneCount)).BeginInit();
-            ((System.ComponentModel.ISupportInitialize)(this.statusPaneIndex)).BeginInit();
             this.SuspendLayout();
             // 
             // SuggestionList
@@ -288,22 +290,21 @@ namespace NetSpell.SpellChecker.Forms
             // spellStatus
             // 
             this.spellStatus.ImeMode = System.Windows.Forms.ImeMode.NoControl;
-            this.spellStatus.Location = new System.Drawing.Point(0, 288);
+            this.spellStatus.Location = new System.Drawing.Point(0, 282);
             this.spellStatus.Name = "spellStatus";
-            this.spellStatus.Panels.AddRange(new System.Windows.Forms.StatusBarPanel[] {
+            this.spellStatus.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.statusPaneWord,
             this.statusPaneCount,
             this.statusPaneIndex});
-            this.spellStatus.ShowPanels = true;
-            this.spellStatus.Size = new System.Drawing.Size(450, 16);
+            this.spellStatus.Size = new System.Drawing.Size(450, 22);
             this.spellStatus.SizingGrip = false;
             this.spellStatus.TabIndex = 14;
             // 
             // statusPaneWord
             // 
-            this.statusPaneWord.AutoSize = System.Windows.Forms.StatusBarPanelAutoSize.Spring;
+            this.statusPaneWord.Spring = true;
+            this.statusPaneWord.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             this.statusPaneWord.Name = "statusPaneWord";
-            this.statusPaneWord.Width = 270;
             // 
             // statusPaneCount
             // 
@@ -314,7 +315,6 @@ namespace NetSpell.SpellChecker.Forms
             // 
             this.statusPaneIndex.Name = "statusPaneIndex";
             this.statusPaneIndex.Text = "Index: 0";
-            this.statusPaneIndex.Width = 80;
             // 
             // OptionsButton
             // 
@@ -367,9 +367,6 @@ namespace NetSpell.SpellChecker.Forms
             this.Text = "Spell Check";
             this.Closing += new System.ComponentModel.CancelEventHandler(this.SpellingForm_Closing);
             this.Load += new System.EventHandler(this.SpellingForm_Load);
-            ((System.ComponentModel.ISupportInitialize)(this.statusPaneWord)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.statusPaneCount)).EndInit();
-            ((System.ComponentModel.ISupportInitialize)(this.statusPaneIndex)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -430,15 +427,15 @@ namespace NetSpell.SpellChecker.Forms
 	
 			//set text context
 			this.TextBeingChecked.ResetText();
-			this.TextBeingChecked.SelectionColor = Color.Black;
+			this.TextBeingChecked.SelectionColor = this.TextBeingChecked.ForeColor;
 			
 			if(word.Length > 0) 
 			{
                 //highlight current word
 				this.TextBeingChecked.AppendText(text.Substring(0, textIndex));
-				this.TextBeingChecked.SelectionColor = Color.Red;
+				this.TextBeingChecked.SelectionColor = this.HighlightColor;
 				this.TextBeingChecked.AppendText(word);
-				this.TextBeingChecked.SelectionColor = Color.Black;
+				this.TextBeingChecked.SelectionColor = this.TextBeingChecked.ForeColor;
 				this.TextBeingChecked.AppendText(text.Substring(textIndex + word.Length));
 			
 				//set caret and scroll window

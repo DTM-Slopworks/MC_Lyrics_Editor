@@ -91,6 +91,7 @@
     <Compile Include="MainInterface.Layout.cs">
       <DependentUpon>MainInterface.cs</DependentUpon>
     </Compile>
+    <Compile Include="SkinnedWindows.cs" />
     <Compile Include="SkinTheme.cs" />
     <Compile Include="MCFileA.cs" />
     <Compile Include="MCFileN.cs" />

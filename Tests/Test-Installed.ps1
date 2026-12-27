@@ -151,6 +151,13 @@ function Test-Fit($width, $height) {
     }
     Check "no text is cut off at ${width}x$height" ($cut -join ', ') ''
 }
+function Save-Window($window, $name) {
+    New-Item screenshots -ItemType Directory -Force | Out-Null
+    [Windows.Forms.Application]::DoEvents()
+    $picture = New-Object Drawing.Bitmap $window.Width, $window.Height
+    $window.DrawToBitmap($picture, (New-Object Drawing.Rectangle 0, 0, $window.Width, $window.Height))
+    $picture.Save("$pwd\screenshots\window $name-$([IntPtr]::Size * 8)bit.png")
+}
 function Save-Picture($name) {
     New-Item screenshots -ItemType Directory -Force | Out-Null
     $picture = New-Object Drawing.Bitmap $plugin.Width, $plugin.Height
@@ -190,14 +197,51 @@ Test-Fit 1250 700
 Test-Fit 2030 1188
 Save-Picture 'dark-125-percent'
 
+# The plugin's other windows, opened on a dark skin and then switched to a light one
+function New-Window($name, [object[]]$arguments) {
+    $types = [Type[]]@($arguments | ForEach-Object { $_.GetType() })
+    , $type.Assembly.GetType("MC_Lyrics_Editor.$name").GetConstructor($types).Invoke($arguments)
+}
+$raw = $plugin.PSObject.BaseObject
+Call 'btnOptions_Click' @($null, $null) | Out-Null
+$options_ = Get-Field 'optionsForm'
+$site = New-Window 'NewSearchProvider' @($raw)
+$word = New-Window 'AddCapWord' @($raw)
+$browser = New-Window 'LyricsBrowser' @($raw, (, $plugin.SearchProviders)[0])
+$site.Show(); $word.Show(); $browser.Show()
+$plugin.SpellCheck("Be excellnt to each other`r`nParty on, dudes")
+$spelling = $speller.SuggestionForm
+Check 'spelling window opens' $spelling.Visible $true
+$pages = 'ColorStatus', 'AutoCorrect', 'Tools', 'SearchProviders', 'Misc'
+function Test-Windows($look, $back) {
+    $wrong = foreach ($w in $options_, $site, $word, $browser, $spelling) {
+        if ($w.BackColor.Name -ne $back) { $w.Name }
+        foreach ($c in Get-Controls $w) {
+            if ($c -is [Windows.Forms.WebBrowser]) { continue }
+            if ($themeType::Contrast($c.BackColor, $w.BackColor) -gt 1.5) { "$($w.Name) $($c.Name)" }
+            if ($c.Tag -ne 'color sample' -and $themeType::Contrast($c.ForeColor, $c.BackColor) -lt 4) { "$($w.Name) $($c.Name) text" }
+        }
+    }
+    Check "windows use the $look skin" ($wrong -join ', ') ''
+    foreach ($page in $pages) {
+        $options_.GetType().GetMethod("btn${page}_Click", $private).Invoke($options_, @($null, $null)) | Out-Null
+        Save-Window $options_ "$look options $page"
+    }
+    Save-Window $site "$look site"; Save-Window $word "$look word"; Save-Window $spelling "$look spelling"; Save-Window $browser "$look browser"
+}
+$themeType = $type.Assembly.GetType('MC_Lyrics_Editor.SkinTheme')
+Test-Windows 'dark' (Get-Field 'theme').Back.Name
+
 # Switching skins while the plugin is open
 Set-Skin 'PixOS'
 $end = (Get-Date).AddSeconds(5)
 while ($list.BackColor.Name -ne 'ffffffff' -and (Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
 Check 'follows a skin switched while open' "$($list.BackColor.Name) $((Get-Field 'txtLyricsEditor').BackColor.Name)" 'ffffffff ffffffff'
+Test-Windows 'light' (Get-Field 'theme').Back.Name
+foreach ($w in $options_, $site, $word, $browser) { $w.Close() }
+$spelling.Hide()
 
 # Colors from the skins that come with Media Center 35 and some that can be added to it
-$themeType = $type.Assembly.GetType('MC_Lyrics_Editor.SkinTheme')
 $bad = foreach ($skin in $skins) {
     Set-Skin $skin.Skin
     Call 'ApplyTheme' @() | Out-Null

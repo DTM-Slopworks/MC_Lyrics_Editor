@@ -19,6 +19,7 @@ namespace MC_Lyrics_Editor
         private const string OptionsKey = "Software\\J. River\\Media Jukebox\\Plugins\\Interface\\Lyrics Editor\\Options";
 
         private SkinTheme theme;
+        private readonly SkinnedWindows windows = new SkinnedWindows();
         private Color hostBack;
         private Color hostText;
 
@@ -384,7 +385,14 @@ namespace MC_Lyrics_Editor
                 if (scrolls.IsHandleCreated)
                     UseSkinnedScrollBars(scrolls);
             cboPlaylists.BorderColor = theme.Border;
+            windows.Use(theme);
             Invalidate(true);
+        }
+
+        //Gives one of the plugin's own windows the skin's colors
+        public void SkinWindow(Form form)
+        {
+            windows.Add(form);
         }
 
         private void ColorControls(Control parent, Color back, ToolStripRenderer renderer)

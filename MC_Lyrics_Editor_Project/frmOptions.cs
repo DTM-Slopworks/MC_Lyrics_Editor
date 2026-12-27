@@ -141,6 +141,9 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            foreach (Label sample in new Label[] { lblHasLyrics, lblNoLyrics, lblLyricsUpdated })
+                sample.Tag = SkinnedWindows.ColorSample;
+            refToMainInterface.SkinWindow(this);
         }
 
         private void frmOptions_Load(object sender, EventArgs e)
