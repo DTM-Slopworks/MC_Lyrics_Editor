@@ -1,0 +1,154 @@
+# Checks an installed copy of Lyrics Editor without Media Center, using a stand-in for it.
+# Run in Windows PowerShell (not PowerShell 7), 64-bit or 32-bit, after running LyricsEditorSetup.exe.
+# It overwrites the current user's Lyrics Editor sites and settings, so use a test PC.
+$ErrorActionPreference = 'Stop'
+$script:failed = 0
+function Check($name, $actual, $expected) {
+    if ($actual -ceq $expected) { Write-Host "ok    $name" }
+    else { $script:failed++; Write-Host "FAIL  $name`n      expected: $($expected | ConvertTo-Json)`n      actual:   $($actual | ConvertTo-Json)" }
+}
+
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
+using System.Collections.Generic;
+public class FakeFile {
+    public Dictionary<string,string> Fields = new Dictionary<string,string>();
+    public FakeFile(string name, string lyrics) { Artist = "Wyld Stallyns"; Album = "Demo"; Name = name; Lyrics = lyrics; Filename = @"C:\Music\" + name + ".mp3"; }
+    public string Artist { get; set; } public string Album { get; set; } public string Name { get; set; } public string Lyrics { get; set; }
+    public int Rating { get; set; } public int Bitrate { get { return 320; } }
+    public string Filename { get; set; } public string Filetype { get { return "mp3"; } }
+    public string Get(string f, bool formatted) { string v; return Fields.TryGetValue(f, out v) ? v : ""; }
+    public void Set(string f, string v) { Fields[f] = v; }
+    public string GetAvailableFilename() { return Filename; }
+    public string GetFormattedDuration() { return "3:00"; }
+    public string GetFormattedFileSize() { return "3 MB"; }
+}
+public class FakeFiles {
+    public static Dictionary<string,FakeFile> Library = new Dictionary<string,FakeFile>();
+    public List<FakeFile> List = new List<FakeFile>();
+    public int Position { get; set; }
+    public int GetNumberFiles() { return List.Count; }
+    public FakeFile GetFile(int i) { return List[i]; }
+    public void AddFile(string f) { List.Add(Library[f]); }
+    public void AddFile(string f, int i) { List.Insert(i, Library[f]); }
+    public void RemoveAllFiles() { List.Clear(); }
+    public void Filter(string s) { }
+}
+public class FakePlaylist { public string Name { get { return "Party"; } } public FakeFiles Files; public FakeFiles GetFiles() { return Files; } }
+public class FakePlaylists { public FakePlaylist P; public int GetNumberPlaylists() { return 1; } public FakePlaylist GetPlaylist(int i) { return P; } }
+public class FakeField { public string N; public string GetName(bool d) { return N; } }
+public class FakeFields {
+    public List<FakeField> L = new List<FakeField> { new FakeField { N = "Artist" } };
+    public int GetNumberFields() { return L.Count; } public FakeField GetField(int i) { return L[i]; }
+    public FakeField CreateFieldSimple(string n, string d, int a, int b) { FakeField f = new FakeField { N = n }; L.Add(f); return f; }
+}
+public class FakePlayback { public int State { get; set; } public int Position { get; set; } public void Play() { State = 2; } public void Pause() { State = 1; } }
+public class FakeMediaCenter {
+    public FakeFiles Now = new FakeFiles(); public FakePlaylists Lists = new FakePlaylists(); public FakeFields F = new FakeFields(); public FakePlayback PB = new FakePlayback();
+    public FakeMediaCenter() {
+        foreach (FakeFile f in new[] { new FakeFile("One", "HELLO"), new FakeFile("Two", "") }) { FakeFiles.Library[f.Filename] = f; Now.AddFile(f.Filename); }
+        Lists.P = new FakePlaylist { Files = Now };
+    }
+    public void EnableSkinning(int i) { }
+    public FakeFiles CreateFiles() { return new FakeFiles(); }
+    public FakeFiles GetCurPlaylist() { return Now; }
+    public FakeFields GetFields() { return F; }
+    public FakePlayback GetPlayback() { return PB; }
+    public FakePlaylists GetPlaylists() { return Lists; }
+}
+'@
+
+Write-Host "Running as $([IntPtr]::Size * 8)-bit"
+$sites = "$env:APPDATA\Lyrics Editor\search.txt"
+$options = 'Software\J. River\Media Jukebox\Plugins\Interface\Lyrics Editor\Options'
+Remove-Item "$env:APPDATA\Lyrics Editor" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "HKCU:\$options" -Recurse -Force -ErrorAction SilentlyContinue
+
+# Load it the way Media Center does: by ProgID, through COM, then call Init
+$plugin = New-Object -ComObject 'LyricsEditor_MCPlugin.CSLyricsEditor'
+$type = $plugin.GetType()
+$private = [Reflection.BindingFlags]'Instance,NonPublic,Public'
+function Call($name, [object[]]$arguments) { , $type.GetMethod($name, $private).Invoke($plugin, $arguments) }
+function Get-Field($name) { , $type.GetField($name, $private).GetValue($plugin) }
+function Set-Field($name, $value) { $type.GetField($name, $private).SetValue($plugin, $value) }
+
+$mc = New-Object FakeMediaCenter
+$plugin.Init($mc)
+$form = New-Object Windows.Forms.Form
+$form.Controls.Add($plugin)
+$form.Show()
+[Windows.Forms.Application]::DoEvents()
+
+Check 'loads after Init' $plugin.Enabled $true
+Check 'lists the tracks' (Get-Field 'lstvFileList').Items.Count 2
+Check 'data folder is created' (Test-Path "$env:APPDATA\Lyrics Editor") $true
+Check 'spell check is available' (Get-Field 'SpellCheckingDictionary').DictionaryFolder.EndsWith('\Dictionary\') $true
+$speller = Get-Field 'SpellChecker'
+Check 'dictionary knows a real word' $speller.TestWord('excellent') $true
+Check 'dictionary rejects a wrong word' $speller.TestWord('excellnt') $false
+
+# Edit a track
+$list = Get-Field 'lstvFileList'
+$list.Items[0].Selected = $true
+(Get-Field 'txtLyricsEditor').Text = 'Be excellent'
+$list.Items[1].Selected = $true
+[Windows.Forms.Application]::DoEvents()
+Check 'lyrics are saved on changing track' ($mc.Now.List | Where-Object Lyrics -eq 'Be excellent' | Measure-Object).Count 1
+
+# Settings (#1)
+$registry = New-Object -TypeName ($type.Assembly.GetType('Utility.ModifyRegistry.ModifyRegistry'))
+$registry.SubKey = $options
+$machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32').CreateSubKey($options)
+$machine.SetValue('OLDSETTING', 'from 2.14')
+Check 'old machine-wide settings are read' $registry.Read('OldSetting') 'from 2.14'
+Check 'setting is written' $registry.Write('OldSetting', 'new') $true
+Check 'setting goes to the current user' (Get-ItemProperty "HKCU:\$options").OLDSETTING 'new'
+Check 'new setting wins' $registry.Read('OldSetting') 'new'
+Check 'machine-wide setting is untouched' $machine.GetValue('OLDSETTING') 'from 2.14'
+$machine.DeleteValue('OLDSETTING')
+
+# Saved sites (#3) and https (#7)
+$siteType = $type.Assembly.GetType('DTM.Utilities.SearchProvider.SearchProvider')
+foreach ($s in @('Genius', 'https://genius.com/search?q=[Artist]', $false), @('Other', 'http://example.com/[Name]', $true)) {
+    Check "adds site $($s[0])" $plugin.AddNewSearchProvider([Activator]::CreateInstance($siteType, [object[]]$s)) $true
+}
+Call 'SaveSearchProvidersOptions' @() | Out-Null
+Check 'old 3-line file format is kept' (Get-Content $sites).Count 6
+Set-Field '_searchProviders' ([Array]::CreateInstance($siteType, 0))
+Call 'GetSearchProviders' @() | Out-Null
+$loaded = $plugin.SearchProviders
+Check 'sites survive a restart' (($loaded | ForEach-Object { "$($_.Name)|$($_.SearchURL)|$($_.StripSpaces)" }) -join "`n") "Genius|https://genius.com/search?q=[Artist]|False`nOther|http://example.com/[Name]|True"
+$prefix = $siteType.GetMethod('AddUrlPrefix')
+Check 'https is left alone' $prefix.Invoke($null, @('https://genius.com')) 'https://genius.com'
+Check 'http is left alone' $prefix.Invoke($null, @('HTTP://a.com')) 'HTTP://a.com'
+Check 'missing prefix becomes https' $prefix.Invoke($null, @('genius.com/a')) 'https://genius.com/a'
+
+# Adding a site through its window
+$window = [Activator]::CreateInstance($type.Assembly.GetType('MC_Lyrics_Editor.NewSearchProvider'), [object[]]@($plugin))
+$window.Show()
+$window.txtName.Text = 'Typed'; $window.txtURL.Text = 'typed.com/[Name]'; $window.chkRemoveSpaces.Checked = $true
+Check 'remove spaces box is inside the window' ($window.chkRemoveSpaces.Bottom -lt $window.ClientSize.Height) $true
+$window.GetType().GetMethod('btnOK_Click', $private).Invoke($window, @($null, $null)) | Out-Null
+$typed = $plugin.SearchProviders | Where-Object Name -eq 'Typed'
+Check 'window saves the address and the box' "$($typed.SearchURL)|$($typed.StripSpaces)" 'https://typed.com/[Name]|True'
+
+# Strip Brackets (#4)
+foreach ($f in '_brackets', '_braces', '_parenthesis') { Set-Field $f $true }
+Check 'keeps text between brackets' (Call 'DoStripBracketedText' @('[Bill] party on [Ted] dude')) ' party on  dude'
+Check 'keeps text between braces' (Call 'DoStripBracketedText' @('{a} b {c}')) ' b '
+Check 'keeps text between parentheses' (Call 'DoStripBracketedText' @('(a) b (c)')) ' b '
+Check 'removes bracket-only lines' (Call 'DoStripBracketedText' @("[Verse]`r`nla la`r`n`r`n[Chorus] [x2]`r`nda da`r`n[End]")) "la la`r`n`r`nda da"
+Check 'removes nested brackets' (Call 'DoStripBracketedText' @('a [b [c] d]')) 'a '
+
+# Sentence case (#5)
+$japanese = -join [char[]](0x3053, 0x3093, 0x306B, 0x3061, 0x306F)
+Check 'sentence case leaves Japanese alone' (Call 'ToSentenceCase' @($japanese)) $japanese
+Check 'sentence case leaves digits alone' (Call 'ToSentenceCase' @('99')) '99'
+Check 'sentence case still works' (Call 'ToSentenceCase' @("HELLO THERE`r`nBE EXCELLENT. PARTY ON")) "Hello there`r`nBe excellent. Party on"
+Check 'sentence case handles curly quotes' (Call 'ToSentenceCase' @("a`n$([char]0x201C)b")) "A`n$([char]0x201C)B"
+
+# Line breaks (#6)
+Check 'fixes every kind of line break' (Call 'FixLineFeeds' @("a`nb`rc`r`nd`n`ne")) "a`r`nb`r`nc`r`nd`r`n`r`ne"
+
+$form.Close()
+if ($script:failed) { Write-Host "$script:failed failed"; exit 1 }
+Write-Host 'All passed'
