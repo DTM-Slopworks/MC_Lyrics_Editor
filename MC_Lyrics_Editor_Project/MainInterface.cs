@@ -1050,64 +1050,17 @@ namespace MC_Lyrics_Editor
             //Add the file to the ListView, calling GetColor for each file to determine
             //which color to render it in
 
-            Color useColor = new Color();
-            useColor = GetColor(file);
-
-            ListViewItem listViewItem1;
-            ListViewItem.ListViewSubItem listViewSubItem1;
-
-            if (lstvFileList.Columns[0].Text == "Artist")
-            {
-                listViewItem1 = new ListViewItem(new string[] { file.Artist }, -1, useColor, Color.Empty, null);
-                listViewSubItem1 = new ListViewItem.ListViewSubItem(listViewItem1, file.Name, useColor, Color.Empty, null);
-            }
-            else
-            {
-                listViewItem1 = new ListViewItem(new string[] { file.Name }, -1, useColor, Color.Empty, null);
-                listViewSubItem1 = new ListViewItem.ListViewSubItem(listViewItem1, file.Artist, useColor, Color.Empty, null);
-            }
-
-            string fileAlbum;
-
-            if (file.Album == "")
-                fileAlbum = "<unknown album>";
-            else
-                fileAlbum = file.Album;
-
-            string filePath;
-            string driveLetter;
-
-            filePath = file.GetAvailableFilename();
-            driveLetter = filePath.Substring(0, 1);
-            driveLetter = driveLetter.ToUpper();
-            filePath.Remove(0, 1);
-            filePath.Insert(0, driveLetter);
-
-            if (_showToolTips)
-            {
-                listViewItem1.ToolTipText = file.Name + " (" + file.GetFormattedDuration() + ")" +
-                    "\n" + file.Artist + " - " + fileAlbum +
-                    "\n" + file.Filetype.ToUpper() + " - " + file.Bitrate + " kbps - " + file.GetFormattedFileSize() +
-                    "\n" + filePath;
-            }
-
-            listViewItem1.SubItems.Add(listViewSubItem1);
-            list.Items.Add(listViewItem1);
+            list.Items.Add(MakeListItem(file));
 
             //MessageBox.Show("DEBUG: Leaving AddFile");
         }
 
-        private void InsertFile(IMJFileAutomation file, int fileIndex, ref ListView list)
+        private ListViewItem MakeListItem(IMJFileAutomation file)
         {
             /*
-             * Method that inserts a file into a ListView.
-             * 
-             * Takes a reference to a ListView, an IMJFileAutomation object, and the index position
-             * where the file should be inserted
-             * Returns nothing.
+             * Takes an IMJFileAutomation object.
+             * Returns the row that shows it in the file list.
              */
-
-            //MessageBox.Show("DEBUG: Entering InsertFile");
 
             Color useColor = new Color();
             useColor = GetColor(file);
@@ -1115,8 +1068,6 @@ namespace MC_Lyrics_Editor
             ListViewItem listViewItem1;
             ListViewItem.ListViewSubItem listViewSubItem1;
 
-            //Add the file to the ListView, calling GetColor for each file to determine
-            //which color to render it in
             if (lstvFileList.Columns[0].Text == "Artist")
             {
                 listViewItem1 = new ListViewItem(new string[] { file.Artist }, -1, useColor, Color.Empty, null);
@@ -1153,9 +1104,8 @@ namespace MC_Lyrics_Editor
             }
 
             listViewItem1.SubItems.Add(listViewSubItem1);
-            list.Items.Insert(fileIndex, listViewItem1);
 
-            //MessageBox.Show("DEBUG: Leaving InsertFile");
+            return listViewItem1;
         }
 
         private IMJFileAutomation GetFile(IMJFilesAutomation files, int fileIndex)
@@ -1695,9 +1645,21 @@ namespace MC_Lyrics_Editor
         {
             //MessageBox.Show("DEBUG: Entering RepaintFile");
 
-            list.Items[fileIndex].Remove();
+            if (fileIndex < 0 || fileIndex >= list.Items.Count)
+                return;
 
-            InsertFile(file, fileIndex, ref lstvFileList);
+            //Change the row where it is. Taking it out and putting it back changes the selection,
+            //which calls this again, and never finishes if the list is being cleared.
+            ListViewItem row = list.Items[fileIndex];
+            ListViewItem updated = MakeListItem(file);
+            for (int i = 0; i < updated.SubItems.Count; i++)
+            {
+                row.SubItems[i].Text = updated.SubItems[i].Text;
+                row.SubItems[i].ForeColor = updated.SubItems[i].ForeColor;
+            }
+            row.ToolTipText = updated.ToolTipText;
+            row.Tag = null;
+            list.Invalidate();
 
             //MessageBox.Show("DEBUG: Leaving RepaintFile");
         }
@@ -2145,8 +2107,11 @@ namespace MC_Lyrics_Editor
             int fileIndex = selectedFileIndex;
 
             UpdateFile(ref fileReference);
-            //RepaintFile(ref lstvFileList, fileReference, fileIndex);
-            //lstvFileList.Items[fileIndex].Selected = true;
+            if (fileChanged)
+            {
+                RepaintFile(ref lstvFileList, fileReference, fileIndex);
+                fileChanged = false;
+            }
 
             //MessageBox.Show("DEBUG: Leaving btnSave_Click");
         }
@@ -3691,13 +3656,6 @@ namespace MC_Lyrics_Editor
                     fileChanged = false;
             }
             file.Lyrics = txtLyricsEditor.Text;
-
-            //Have the list check again whether this track has lyrics
-            if (selectedFileIndex >= 0 && selectedFileIndex < lstvFileList.Items.Count)
-            {
-                lstvFileList.Items[selectedFileIndex].Tag = null;
-                lstvFileList.Invalidate();
-            }
 
             if (file.Artist != txtArtist.Text)
             {
