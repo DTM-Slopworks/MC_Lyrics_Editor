@@ -176,7 +176,7 @@ namespace MC_Lyrics_Editor
             ShowOptions();
             SetOptionsButtons();
 
-            if (_dictionaryFolder != null)
+            if (_dictionaryFolder != null && Directory.Exists(_dictionaryFolder))
             {
                 dictionaryDir = new DirectoryInfo(_dictionaryFolder);
                 dictionaryFiles = dictionaryDir.GetFiles("*.dic");

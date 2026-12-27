@@ -8,11 +8,7 @@ namespace DTM.Utilities.SearchProvider
     {
         private string _name;
         private string _searchURL;
-		private bool _leaveSpaces;
-		private bool _customSpaces;
 		private bool _stripSpaces;
-		private string _wordSep;
-		private string _fieldSep;
 
         public string Name
         {
@@ -26,42 +22,16 @@ namespace DTM.Utilities.SearchProvider
             set { _searchURL = value; }
         }
 
-		public bool LeaveSpaces
-		{
-			get { return _leaveSpaces; }
-			set { _leaveSpaces = value; }
-		}
-
-		public bool CustomSpaces
-		{
-			get { return _customSpaces; }
-			set { _customSpaces = value; }
-		}
-
         public bool StripSpaces
         {
             get { return _stripSpaces; }
             set { _stripSpaces = value; }
         }
 
-		public string WordSep
-		{
-			get { return _wordSep; }
-			set { _wordSep = value; }
-		}
-
-		public string FieldSep
-		{
-			get { return _fieldSep; }
-			set { _fieldSep = value; }
-		}
-
         public SearchProvider()
         {
             _name = "";
             _searchURL = "";
-			_leaveSpaces = true;
-			_customSpaces = false;
             _stripSpaces = false;
         }
 
@@ -69,8 +39,6 @@ namespace DTM.Utilities.SearchProvider
         {
             _name = name;
             _searchURL = searchURL;
-			_leaveSpaces = true;
-			_customSpaces = false;
             _stripSpaces = false;
         }
 
@@ -79,6 +47,20 @@ namespace DTM.Utilities.SearchProvider
             _name = name;
             _searchURL = searchURL;
             _stripSpaces = stripSpaces;
+        }
+
+        /// <summary>
+        /// Adds https:// to an address that was typed without http:// or https://
+        /// </summary>
+        public static string AddUrlPrefix(string url)
+        {
+            url = url.Trim();
+
+            if (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                return url;
+
+            return "https://" + url;
         }
 
         public int CompareTo(object obj)

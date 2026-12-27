@@ -51,13 +51,6 @@ namespace MC_Lyrics_Editor
             this.label8 = new System.Windows.Forms.Label();
             this.label9 = new System.Windows.Forms.Label();
             this.label10 = new System.Windows.Forms.Label();
-            this.rdoLeaveSpaces = new System.Windows.Forms.RadioButton();
-            this.rdoStripSpaces = new System.Windows.Forms.RadioButton();
-            this.rdoCustomSpaces = new System.Windows.Forms.RadioButton();
-            this.lblWordSep = new System.Windows.Forms.Label();
-            this.lblFieldSep = new System.Windows.Forms.Label();
-            this.txtWordSep = new System.Windows.Forms.TextBox();
-            this.txtFieldSep = new System.Windows.Forms.TextBox();
             this.chkRemoveSpaces = new System.Windows.Forms.CheckBox();
             this.pnlHelp.SuspendLayout();
             this.SuspendLayout();
@@ -289,89 +282,6 @@ namespace MC_Lyrics_Editor
             this.label10.TabIndex = 24;
             this.label10.Text = "For information on how to do this, click the \"?\" button at the top right.";
             // 
-            // rdoLeaveSpaces
-            // 
-            this.rdoLeaveSpaces.AutoSize = true;
-            this.rdoLeaveSpaces.Checked = true;
-            this.rdoLeaveSpaces.Enabled = false;
-            this.rdoLeaveSpaces.Location = new System.Drawing.Point(54, 351);
-            this.rdoLeaveSpaces.Name = "rdoLeaveSpaces";
-            this.rdoLeaveSpaces.Size = new System.Drawing.Size(144, 17);
-            this.rdoLeaveSpaces.TabIndex = 25;
-            this.rdoLeaveSpaces.TabStop = true;
-            this.rdoLeaveSpaces.Text = "Leave whitespace as it is";
-            this.rdoLeaveSpaces.UseVisualStyleBackColor = true;
-            this.rdoLeaveSpaces.Visible = false;
-            this.rdoLeaveSpaces.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.rdoLeaveSpaces_KeyPress);
-            // 
-            // rdoStripSpaces
-            // 
-            this.rdoStripSpaces.AutoSize = true;
-            this.rdoStripSpaces.Enabled = false;
-            this.rdoStripSpaces.Location = new System.Drawing.Point(54, 449);
-            this.rdoStripSpaces.Name = "rdoStripSpaces";
-            this.rdoStripSpaces.Size = new System.Drawing.Size(354, 17);
-            this.rdoStripSpaces.TabIndex = 26;
-            this.rdoStripSpaces.Text = "Remove spaces in Artist, Name and Album fields when using this URL";
-            this.rdoStripSpaces.UseVisualStyleBackColor = true;
-            this.rdoStripSpaces.Visible = false;
-            this.rdoStripSpaces.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.rdoStripSpaces_KeyPress);
-            // 
-            // rdoCustomSpaces
-            // 
-            this.rdoCustomSpaces.AutoSize = true;
-            this.rdoCustomSpaces.Enabled = false;
-            this.rdoCustomSpaces.Location = new System.Drawing.Point(54, 374);
-            this.rdoCustomSpaces.Name = "rdoCustomSpaces";
-            this.rdoCustomSpaces.Size = new System.Drawing.Size(169, 17);
-            this.rdoCustomSpaces.TabIndex = 27;
-            this.rdoCustomSpaces.Text = "Customize whitespace settings";
-            this.rdoCustomSpaces.UseVisualStyleBackColor = true;
-            this.rdoCustomSpaces.Visible = false;
-            this.rdoCustomSpaces.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.rdoCustomSpaces_KeyPress);
-            // 
-            // lblWordSep
-            // 
-            this.lblWordSep.AutoSize = true;
-            this.lblWordSep.Enabled = false;
-            this.lblWordSep.Location = new System.Drawing.Point(69, 400);
-            this.lblWordSep.Name = "lblWordSep";
-            this.lblWordSep.Size = new System.Drawing.Size(106, 13);
-            this.lblWordSep.TabIndex = 28;
-            this.lblWordSep.Text = "Seperate words with:";
-            this.lblWordSep.Visible = false;
-            // 
-            // lblFieldSep
-            // 
-            this.lblFieldSep.AutoSize = true;
-            this.lblFieldSep.Enabled = false;
-            this.lblFieldSep.Location = new System.Drawing.Point(69, 426);
-            this.lblFieldSep.Name = "lblFieldSep";
-            this.lblFieldSep.Size = new System.Drawing.Size(102, 13);
-            this.lblFieldSep.TabIndex = 29;
-            this.lblFieldSep.Text = "Seperate fields with:";
-            this.lblFieldSep.Visible = false;
-            // 
-            // txtWordSep
-            // 
-            this.txtWordSep.Enabled = false;
-            this.txtWordSep.Location = new System.Drawing.Point(181, 397);
-            this.txtWordSep.Name = "txtWordSep";
-            this.txtWordSep.Size = new System.Drawing.Size(110, 20);
-            this.txtWordSep.TabIndex = 30;
-            this.txtWordSep.Visible = false;
-            this.txtWordSep.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.txtWordSep_KeyPress);
-            // 
-            // txtFieldSep
-            // 
-            this.txtFieldSep.Enabled = false;
-            this.txtFieldSep.Location = new System.Drawing.Point(181, 423);
-            this.txtFieldSep.Name = "txtFieldSep";
-            this.txtFieldSep.Size = new System.Drawing.Size(110, 20);
-            this.txtFieldSep.TabIndex = 31;
-            this.txtFieldSep.Visible = false;
-            this.txtFieldSep.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.txtFieldSep_KeyPress);
-            // 
             // chkRemoveSpaces
             // 
             this.chkRemoveSpaces.AutoSize = true;
@@ -381,6 +291,7 @@ namespace MC_Lyrics_Editor
             this.chkRemoveSpaces.TabIndex = 32;
             this.chkRemoveSpaces.Text = "Remove spaces in Artist, Name and Album fields when using this URL";
             this.chkRemoveSpaces.UseVisualStyleBackColor = true;
+            this.chkRemoveSpaces.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.chkRemoveSpaces_KeyPress);
             // 
             // NewSearchProvider
             // 
@@ -388,13 +299,6 @@ namespace MC_Lyrics_Editor
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(484, 388);
             this.Controls.Add(this.chkRemoveSpaces);
-            this.Controls.Add(this.txtFieldSep);
-            this.Controls.Add(this.txtWordSep);
-            this.Controls.Add(this.lblFieldSep);
-            this.Controls.Add(this.lblWordSep);
-            this.Controls.Add(this.rdoCustomSpaces);
-            this.Controls.Add(this.rdoStripSpaces);
-            this.Controls.Add(this.rdoLeaveSpaces);
             this.Controls.Add(this.label10);
             this.Controls.Add(this.label9);
             this.Controls.Add(this.label8);
@@ -451,13 +355,6 @@ namespace MC_Lyrics_Editor
         private System.Windows.Forms.Label label8;
         private System.Windows.Forms.Label label9;
         private System.Windows.Forms.Label label10;
-		private System.Windows.Forms.RadioButton rdoLeaveSpaces;
-		private System.Windows.Forms.RadioButton rdoStripSpaces;
-		private System.Windows.Forms.RadioButton rdoCustomSpaces;
-		private System.Windows.Forms.Label lblWordSep;
-		private System.Windows.Forms.Label lblFieldSep;
-		private System.Windows.Forms.TextBox txtWordSep;
-		private System.Windows.Forms.TextBox txtFieldSep;
         public System.Windows.Forms.CheckBox chkRemoveSpaces;
     }
 }

@@ -48,6 +48,8 @@ namespace MC_Lyrics_Editor
      * MC to be able to pick up the plugin.
      */
     [System.Runtime.InteropServices.ProgId ( "LyricsEditor_MCPlugin.CSLyricsEditor" )]
+    //A fixed CLSID. Without this it changes with every build, leaving old registrations behind.
+    [System.Runtime.InteropServices.Guid ( "EF4F7E27-9226-4D41-8A05-D790315F7B30" )]
     
     #endregion
 
@@ -698,7 +700,7 @@ namespace MC_Lyrics_Editor
             try
             {
                 //this.mediaCenterReference = mediaCenterReference;
-                this.mediaCenterReference = (IMJAutomation)mediaCenterRef;
+                this.mediaCenterReference = new IMJAutomation(mediaCenterRef);
                 this.mediaCenterReference.EnableSkinning(0);
                 InitializeComponent();
                 this.mediaCenterReference.EnableSkinning(1);
@@ -3045,26 +3047,7 @@ namespace MC_Lyrics_Editor
 
         private string FixLineFeeds(string testString)
         {
-            if (testString == "")
-                return testString;
-
-            string tempString = null;
-
-            while (tempString != testString)
-            {
-                tempString = testString;
-                testString = testString.Replace("\r", "\r\n");
-                testString = testString.Replace("\r\n\n", "\r\n");
-            }
-
-            while (tempString != testString)
-            {
-                tempString = testString;
-                testString = testString.Replace("\n", "\r\n");
-                testString = testString.Replace("\r\r\n", "\r\n");
-            }
-
-            return testString;
+            return Regex.Replace(testString, "\r\n|\r|\n", "\r\n");
         }
 
         private string IncreaseIndent(string testString, int indent)
@@ -3141,20 +3124,25 @@ namespace MC_Lyrics_Editor
             char[] lyrics = testString.ToLower().ToCharArray();
 
             int h = 0;
-            while (!(((lyrics[h] >= 65) && (lyrics[h] <= 90)) || ((lyrics[h] >= 97) && (lyrics[h] <= 122))))
+            while (h < lyrics.Length && !(((lyrics[h] >= 65) && (lyrics[h] <= 90)) || ((lyrics[h] >= 97) && (lyrics[h] <= 122))))
                 h++;
+
+            //Nothing to capitalize, such as lyrics in Japanese
+            if (h == lyrics.Length)
+                return testString;
+
             lyrics[h] = Char.ToUpper(lyrics[h]);
 
             for (int i = 0; i < testString.Length; i++)
             {
-                if (lyrics[i] == '.' || lyrics[i] == ':' || lyrics[i] == '\n' || lyrics[i] == '!' || lyrics[i] == '?' || lyrics[i] == ')' || lyrics[i] == ']' || lyrics[i] == '}' || lyrics[i] == '"' || lyrics[i] == '”')
+                if (lyrics[i] == '.' || lyrics[i] == ':' || lyrics[i] == '\n' || lyrics[i] == '!' || lyrics[i] == '?' || lyrics[i] == ')' || lyrics[i] == ']' || lyrics[i] == '}' || lyrics[i] == '"' || lyrics[i] == '\u201d')
                 {
                     if (i < testString.Length - 1)
                     {
                         if (lyrics[i] == '\n')
                         {
                             int j = i + 1;
-                            while (lyrics[j] == ' ' || lyrics[j] == '"' || lyrics[j] == '“' || lyrics[j] == '\'' || lyrics[j] == '‘' || lyrics[j] == '-' || lyrics[j] == '(' || lyrics[j] == '[' || lyrics[j] == '{')
+                            while (lyrics[j] == ' ' || lyrics[j] == '"' || lyrics[j] == '\u201c' || lyrics[j] == '\'' || lyrics[j] == '\u2018' || lyrics[j] == '-' || lyrics[j] == '(' || lyrics[j] == '[' || lyrics[j] == '{')
                             {
                                 if (j == testString.Length - 1)
                                     break;
@@ -3165,7 +3153,7 @@ namespace MC_Lyrics_Editor
                         else
                         {
                             int j = i + 1;
-                            while (lyrics[j] == ' ' || lyrics[j] == '"' || lyrics[j] == '“' || lyrics[j] == '\'' || lyrics[j] == '‘' || lyrics[j] == '-' || lyrics[j] == '(' || lyrics[j] == '[' || lyrics[j] == '{')
+                            while (lyrics[j] == ' ' || lyrics[j] == '"' || lyrics[j] == '\u201c' || lyrics[j] == '\'' || lyrics[j] == '\u2018' || lyrics[j] == '-' || lyrics[j] == '(' || lyrics[j] == '[' || lyrics[j] == '{')
                             {
                                 if (j == testString.Length - 1)
                                     break;
@@ -3232,9 +3220,9 @@ namespace MC_Lyrics_Editor
         private string DoFixQuotes(string testString)
         {
             testString = testString.Replace("&quot;", "\"");
-            testString = testString.Replace("“", "\"");
-            testString = testString.Replace("”", "\"");
-            testString = testString.Replace("’", "\'");
+            testString = testString.Replace("\u201c", "\"");
+            testString = testString.Replace("\u201d", "\"");
+            testString = testString.Replace("\u2019", "\'");
             testString = testString.Replace("`", "\'");
 
             return testString;
@@ -3242,43 +3230,46 @@ namespace MC_Lyrics_Editor
 
         private string DoStripBracketedText(string testString)
         {
-
             if (_brackets)
-            {
-                Regex bracketWord = new Regex(@"\[.*\]\r\n", RegexOptions.IgnoreCase);
-                testString = bracketWord.Replace(testString, "");
-
-                bracketWord = new Regex(@"\r\n\[.*\]", RegexOptions.IgnoreCase);
-                testString = bracketWord.Replace(testString, "");
-
-                bracketWord = new Regex(@"\[.*\]", RegexOptions.IgnoreCase);
-                testString = bracketWord.Replace(testString, "");
-            }
+                testString = StripPairs(testString, @"\[[^\[\]\r\n]*\]");
 
             if (_braces)
-            {
-                Regex bracketWord = new Regex(@"\{.*\}\r\n", RegexOptions.IgnoreCase);
-                testString = bracketWord.Replace(testString, "");
-
-                bracketWord = new Regex(@"\r\n\{.*\}", RegexOptions.IgnoreCase);
-                testString = bracketWord.Replace(testString, "");
-
-                bracketWord = new Regex(@"\{.*\}", RegexOptions.IgnoreCase);
-                testString = bracketWord.Replace(testString, "");
-            }
+                testString = StripPairs(testString, @"\{[^{}\r\n]*\}");
 
             if (_parenthesis)
-            {
-                Regex bracketWord = new Regex(@"\(.*\)\r\n", RegexOptions.IgnoreCase);
-                testString = bracketWord.Replace(testString, "");
+                testString = StripPairs(testString, @"\([^()\r\n]*\)");
 
-                bracketWord = new Regex(@"\r\n\(.*\)", RegexOptions.IgnoreCase);
-                testString = bracketWord.Replace(testString, "");
-
-                bracketWord = new Regex(@"\(.*\)", RegexOptions.IgnoreCase);
-                testString = bracketWord.Replace(testString, "");
-            }
             return testString;
+        }
+
+        private static string StripPairs(string testString, string pairPattern)
+        {
+            /*
+             * Removes each bracketed section, leaving the text around it alone. Lines that
+             * held nothing but bracketed text are removed entirely.
+             */
+
+            string lineBreak = testString.Contains("\r\n") ? "\r\n" : "\n";
+            List<string> keptLines = new List<string>();
+
+            foreach (string line in testString.Split(new string[] { lineBreak }, StringSplitOptions.None))
+            {
+                string stripped = line;
+                string previous;
+
+                //Repeat so that nested brackets are removed from the inside out
+                do
+                {
+                    previous = stripped;
+                    stripped = Regex.Replace(stripped, pairPattern, "");
+                }
+                while (stripped != previous);
+
+                if (stripped == line || stripped.Trim() != "")
+                    keptLines.Add(stripped);
+            }
+
+            return string.Join(lineBreak, keptLines.ToArray());
         }
 
         private string SetInstrumental()
@@ -3427,8 +3418,7 @@ namespace MC_Lyrics_Editor
                 searchString = searchString.Replace("[Name]", nameSearch);
                 searchString = searchString.Replace("[Album]", albumSearch);
 
-                if (!searchString.StartsWith(@"http://"))
-                    searchString = searchString.Insert(0, @"http://");
+                searchString = SearchProvider.AddUrlPrefix(searchString);
 
                 if (_useLyricsBrowser)
                 {
@@ -4050,6 +4040,17 @@ namespace MC_Lyrics_Editor
         private void GetAppPath(ModifyRegistry regOptions)
         {
             _appPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData) + "\\Lyrics Editor";
+
+            try
+            {
+                Directory.CreateDirectory(_appPath);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not create " + _appPath + ". Lyrics sites and capitalized words won't be saved." +
+                    "\n\nError: " + ex.Message, "Lyrics Editor Error");
+                _appPath = "";
+            }
         }
 
         private bool TestForStatusField()
@@ -4165,22 +4166,20 @@ namespace MC_Lyrics_Editor
 
         private void GetDictionaryOptions(ModifyRegistry regOptions)
         {
-            if (_appPath != "")
-            {
-                _dictionaryFolder = _appPath + @"\Dictionary\";
-                SpellCheckingDictionary.DictionaryFolder = _dictionaryFolder;
-            }
-            else
-            {
-                MessageBox.Show("Dictionary location not set. Spellchecking is unavailable.");
-                btnSpellCheck.Enabled = false;
-            }
-
             if (regOptions.Read("DictionaryFile") != null)
-            {
                 _dictionaryFile = regOptions.Read("DictionaryFile");
-                SpellCheckingDictionary.DictionaryFile = _dictionaryFile;
-            }
+
+            //Use the user's own dictionaries if there are any, otherwise the ones installed with the plugin
+            string installedFolder = Path.GetDirectoryName(typeof(MainInterface).Assembly.Location) + @"\Dictionary\";
+            string userFolder = _appPath + @"\Dictionary\";
+
+            if (_appPath != "" && File.Exists(userFolder + _dictionaryFile))
+                _dictionaryFolder = userFolder;
+            else
+                _dictionaryFolder = installedFolder;
+
+            SpellCheckingDictionary.DictionaryFolder = _dictionaryFolder;
+            SpellCheckingDictionary.DictionaryFile = _dictionaryFile;
 
             if (!File.Exists(SpellCheckingDictionary.DictionaryFolder + SpellCheckingDictionary.DictionaryFile))
             {
@@ -4647,8 +4646,6 @@ namespace MC_Lyrics_Editor
                     {
                         string name = sr.ReadLine();
                         string searchURL = sr.ReadLine();
-						bool leaveSpaces = Boolean.Parse(sr.ReadLine());
-						bool customSpaces = Boolean.Parse(sr.ReadLine());
                         bool stripSpaces = Boolean.Parse(sr.ReadLine());
 
                         SearchProvider sp = new SearchProvider(name, searchURL, stripSpaces);
