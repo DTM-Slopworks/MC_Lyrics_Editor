@@ -19,6 +19,11 @@ OutputBaseFilename=LyricsEditorSetup
 Compression=lzma2
 SolidCompression=yes
 
+[Messages]
+; Media Center can leave a new plugin hidden, which looks like a failed install
+FinishedLabel=To see [name], open Media Center and go to Options > Services > Interface Plug-ins > Manage Interface Plug-ins, then turn on "Show in MC?" for it. It will appear under Services and Plug-ins.
+FinishedLabelNoIcons=To see [name], open Media Center and go to Options > Services > Interface Plug-ins > Manage Interface Plug-ins, then turn on "Show in MC?" for it. It will appear under Services and Plug-ins.
+
 [Files]
 Source: "{#BuildDir}\MC_Lyrics_Editor.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\NetSpell.SpellChecker.dll"; DestDir: "{app}"; Flags: ignoreversion
