@@ -391,7 +391,7 @@ namespace MC_Lyrics_Editor
             // lblSetFooter
             // 
             this.lblSetFooter.AutoSize = true;
-            this.lblSetFooter.Location = new System.Drawing.Point(6, 79);
+            this.lblSetFooter.Location = new System.Drawing.Point(6, 76);
             this.lblSetFooter.Name = "lblSetFooter";
             this.lblSetFooter.Size = new System.Drawing.Size(56, 13);
             this.lblSetFooter.TabIndex = 1;
@@ -400,7 +400,7 @@ namespace MC_Lyrics_Editor
             // lblSetHeader
             // 
             this.lblSetHeader.AutoSize = true;
-            this.lblSetHeader.Location = new System.Drawing.Point(6, 20);
+            this.lblSetHeader.Location = new System.Drawing.Point(6, 17);
             this.lblSetHeader.Name = "lblSetHeader";
             this.lblSetHeader.Size = new System.Drawing.Size(61, 13);
             this.lblSetHeader.TabIndex = 0;

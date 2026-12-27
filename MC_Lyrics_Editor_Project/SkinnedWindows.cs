@@ -75,7 +75,12 @@ namespace MC_Lyrics_Editor
                     control.Controls[0].Paint += Arrows_Paint;
                 }
                 else if (control is TextBoxBase && !(parent is ToolStrip) && !(parent is NumericUpDown))
-                    ((TextBoxBase)control).BorderStyle = BorderStyle.FixedSingle;
+                    //A rich text box draws even its thin border in Windows' colors
+                    ((TextBoxBase)control).BorderStyle = control is RichTextBox ? BorderStyle.None : BorderStyle.FixedSingle;
+                else if (control is ToolStrip)
+                    foreach (ToolStripItem item in ((ToolStrip)control).Items)
+                        if (item is ToolStripTextBox)
+                            ((ToolStripTextBox)item).BorderStyle = BorderStyle.FixedSingle;
 
                 if (control is ListBox || control is TextBoxBase)
                     control.HandleCreated += delegate { ColorScrollBars(control); };

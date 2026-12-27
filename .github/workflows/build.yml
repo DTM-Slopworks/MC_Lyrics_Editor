@@ -90,22 +90,3 @@ jobs:
         with:
           name: screenshots
           path: screenshots
-
-      - name: TEMP print screenshots
-        if: always()
-        shell: pwsh
-        run: |
-          foreach ($look in 'dark', 'light') {
-            Add-Type -AssemblyName System.Drawing
-            $sheet = New-Object Drawing.Bitmap 2200, 1500
-            $g = [Drawing.Graphics]::FromImage($sheet); $n = 0
-            foreach ($f in Get-ChildItem "screenshots\window $look *64bit.png" | Where-Object Name -notlike '*browser*') {
-              $i = [Drawing.Image]::FromFile($f.FullName)
-              $g.DrawImage($i, 440 * ($n % 5) , 620 * [Math]::Floor($n / 5), $i.Width, $i.Height); $n++
-            }
-            $b = Get-ChildItem "screenshots\window $look browser-64bit.png" -ErrorAction Ignore
-            if ($b) { $g.DrawImage([Drawing.Image]::FromFile($b.FullName), 0, 1200) }
-            $sheet.Save("$pwd\$look.png")
-            Write-Host "IMG $look.png"
-            [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\$look.png")) -split '(.{8000})' | Where-Object { $_ } | ForEach-Object { Write-Host "B64 $_" }
-          }
