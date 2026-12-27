@@ -159,6 +159,8 @@ Save-Picture 'dark-large'
 $plugin.Controls.Clear()
 $plugin.Controls.Add((Get-Field 'statusBar'))
 $plugin.Font = New-Object Drawing.Font 'Segoe UI', 11.25
+$stars = Get-Field 'strRating'
+$stars.GetType().GetField('imageEmpty', $private).SetValue($stars, $null)
 Call 'BuildLayout' @() | Out-Null
 Call 'ApplyTheme' @() | Out-Null
 Call 'ShowOptions' @() | Out-Null
