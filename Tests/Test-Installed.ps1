@@ -164,6 +164,7 @@ $stars.GetType().GetField('imageEmpty', $private).SetValue($stars, $null)
 Call 'BuildLayout' @() | Out-Null
 Call 'ApplyTheme' @() | Out-Null
 Call 'ShowOptions' @() | Out-Null
+Call 'btnRefresh_Click' @($null, $null) | Out-Null
 Test-Fit 1250 700
 Test-Fit 2030 1188
 Save-Picture 'dark-125-percent'

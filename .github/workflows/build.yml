@@ -90,13 +90,3 @@ jobs:
         with:
           name: screenshots
           path: screenshots
-
-      - name: TEMP print screenshots
-        if: always()
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          foreach ($f in Get-ChildItem screenshots\*64bit.png) {
-            Write-Host "IMG $($f.Name)"
-            [Convert]::ToBase64String([IO.File]::ReadAllBytes($f)) -split '(.{8000})' | Where-Object { $_ } | ForEach-Object { Write-Host "B64 $_" }
-          }
