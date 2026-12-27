@@ -118,7 +118,11 @@ $other = $mc.Now.List | Where-Object Name -eq (Get-Field 'txtName').Text
 Call 'btnPrevNoSave_Click' @($null, $null) | Out-Null
 [Windows.Forms.Application]::DoEvents()
 Check 'moving without saving keeps the old artist' $other.Artist 'Wyld Stallyns'
-Set-Field 'updateFile' $true
+(Get-Field 'txtAlbum').Text = 'Saved again'
+$edited = $mc.Now.List | Where-Object Name -eq (Get-Field 'txtName').Text
+$list.Items[1].Selected = $true
+[Windows.Forms.Application]::DoEvents()
+Check 'the next move saves again' $edited.Album 'Saved again'
 
 # Layout and colors
 function Get-Controls($parent) { foreach ($c in $parent.Controls) { $c; Get-Controls $c } }

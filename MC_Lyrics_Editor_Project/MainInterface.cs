@@ -3524,6 +3524,8 @@ namespace MC_Lyrics_Editor
 
             updateFile = false;
             lstvFileList.Items[(lstvFileList.SelectedIndices[0] - 1)].Selected = true;
+            //Only this move skips saving
+            updateFile = true;
 
             //MessageBox.Show("DEBUG: Leaving btnPrevNoSave_Click");
         }
@@ -3534,6 +3536,8 @@ namespace MC_Lyrics_Editor
 
             updateFile = false;
             lstvFileList.Items[(lstvFileList.SelectedIndices[0] + 1)].Selected = true;
+            //Only this move skips saving
+            updateFile = true;
 
             //MessageBox.Show("DEBUG: Leaving btnNextNoSave_Click");
         }
