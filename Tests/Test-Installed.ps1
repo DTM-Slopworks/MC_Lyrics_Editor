@@ -72,10 +72,11 @@ function Get-Field($name) { , $type.GetField($name, $private).GetValue($plugin) 
 function Set-Field($name, $value) { $type.GetField($name, $private).SetValue($plugin, $value) }
 
 $mc = New-Object FakeMediaCenter
-$plugin.Init($mc)
+# The track list can only select a track once it is in a window, so host the plugin before Init
 $form = New-Object Windows.Forms.Form
 $form.Controls.Add($plugin)
 $form.Show()
+$plugin.Init($mc)
 [Windows.Forms.Application]::DoEvents()
 
 Check 'loads after Init' $plugin.Enabled $true
@@ -95,7 +96,7 @@ $list.Items[1].Selected = $true
 Check 'lyrics are saved on changing track' ($mc.Now.List | Where-Object Lyrics -eq 'Be excellent' | Measure-Object).Count 1
 
 # Settings (#1)
-$registry = New-Object -TypeName ($type.Assembly.GetType('Utility.ModifyRegistry.ModifyRegistry'))
+$registry = [Activator]::CreateInstance($type.Assembly.GetType('Utility.ModifyRegistry.ModifyRegistry'))
 $registry.SubKey = $options
 $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32').CreateSubKey($options)
 $machine.SetValue('OLDSETTING', 'from 2.14')
