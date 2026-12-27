@@ -150,6 +150,10 @@ Set-Field '_custom2' 'Composer'
 Call 'btnRefresh_Click' @($null, $null) | Out-Null
 Call 'ShowOptions' @() | Out-Null
 $list.Items[5].Selected = $true
+Check 'dot shows the track has lyrics' (Call 'HasLyrics' @($list.Items[5].PSObject.BaseObject)) $true
+(Get-Field 'txtLyricsEditor').Text = ''
+Call 'btnSave_Click' @($null, $null) | Out-Null
+Check 'dot is updated by Save' (Call 'HasLyrics' @($list.Items[5].PSObject.BaseObject)) $false
 Check 'uses the skin colors' $plugin.BackColor.ToArgb() ([Drawing.Color]::FromArgb(0x13, 0x12, 0x1A).ToArgb())
 Test-Fit 1000 560
 Save-Picture 'dark-small'

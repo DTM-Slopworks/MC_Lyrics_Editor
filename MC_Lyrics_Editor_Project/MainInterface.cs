@@ -3692,6 +3692,13 @@ namespace MC_Lyrics_Editor
             }
             file.Lyrics = txtLyricsEditor.Text;
 
+            //Have the list check again whether this track has lyrics
+            if (selectedFileIndex >= 0 && selectedFileIndex < lstvFileList.Items.Count)
+            {
+                lstvFileList.Items[selectedFileIndex].Tag = null;
+                lstvFileList.Invalidate();
+            }
+
             if (file.Artist != txtArtist.Text)
             {
                 file.Artist = txtArtist.Text;
