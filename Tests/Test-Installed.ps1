@@ -50,10 +50,15 @@ public class FakeMediaCenter {
     }
     public void EnableSkinning(int i) { }
     // Colors are blue-green-red, as Media Center returns them
-    public int TreeBack = 0x1A1213, TreeText = 0xDCD5D5;
+    // A missing color is black here, as it has been in Media Center
+    public Dictionary<string,string> Skin = new Dictionary<string,string>();
     public int GetSkinInfo(string item, string attribute) {
-        if (item == "Tree" && attribute == "BackColor") return TreeBack;
-        if (item == "Tree" && attribute == "TextColor") return TreeText;
+        string color;
+        if (attribute.EndsWith("Color") && Skin.TryGetValue(item + attribute.Substring(0, attribute.Length - 5), out color)) {
+            if (color == "") return 0;
+            int rgb = System.Convert.ToInt32(color, 16);
+            return (rgb & 255) << 16 | (rgb & 0xFF00) | rgb >> 16;
+        }
         return -1;
     }
     public FakeFiles CreateFiles() { return new FakeFiles(); }
@@ -86,6 +91,12 @@ $form.BackColor = [Drawing.Color]::Black
 $form.ForeColor = [Drawing.Color]::Gray
 $form.Controls.Add($plugin)
 $form.Show()
+$skins = Import-Csv "$PSScriptRoot\skins.csv"
+function Set-Skin($name) {
+    $mc.Skin.Clear()
+    ($skins | Where-Object Skin -eq $name).PSObject.Properties | Where-Object Name -ne 'Skin' | ForEach-Object { $mc.Skin[$_.Name] = $_.Value }
+}
+Set-Skin 'Black And Blue Too'
 $plugin.Init($mc)
 [Windows.Forms.Application]::DoEvents()
 
@@ -158,7 +169,7 @@ Check 'dot shows the track has lyrics' (Call 'HasLyrics' @($list.Items[5].PSObje
 (Get-Field 'txtLyricsEditor').Text = ''
 Call 'btnSave_Click' @($null, $null) | Out-Null
 Check 'dot is updated by Save' (Call 'HasLyrics' @($list.Items[5].PSObject.BaseObject)) $false
-Check 'uses the skin colors' $plugin.BackColor.ToArgb() ([Drawing.Color]::FromArgb(0x13, 0x12, 0x1A).ToArgb())
+Check 'uses the skin colors' $list.BackColor.Name 'ff22222d'
 Test-Fit 1000 560
 Save-Picture 'dark-small'
 Test-Fit 1624 950
@@ -176,12 +187,30 @@ Call 'btnRefresh_Click' @($null, $null) | Out-Null
 Test-Fit 1250 700
 Test-Fit 2030 1188
 Save-Picture 'dark-125-percent'
-$mc.TreeBack = 0xF0F0F0; $mc.TreeText = 0x202020
+
+# Switching skins while the plugin is open
+Set-Skin 'PixOS'
+$end = (Get-Date).AddSeconds(5)
+while ($list.BackColor.Name -ne 'ffffffff' -and (Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 50 }
+Check 'follows a skin switched while open' "$($list.BackColor.Name) $((Get-Field 'txtLyricsEditor').BackColor.Name)" 'ffffffff ffffffff'
+
+# Colors from the skins that come with Media Center 35 and some that can be added to it
+$themeType = $type.Assembly.GetType('MC_Lyrics_Editor.SkinTheme')
+$bad = foreach ($skin in $skins) {
+    Set-Skin $skin.Skin
+    Call 'ApplyTheme' @() | Out-Null
+    $t = Get-Field 'theme'
+    if ($themeType::Contrast($t.Text, $t.Surface) -lt 4.5) { "$($skin.Skin): text" }
+    if ($themeType::Contrast($t.Muted, $t.Back) -lt 2.5) { "$($skin.Skin): captions" }
+    if ($themeType::Contrast($t.AccentText, $t.Accent) -lt 2.9) { "$($skin.Skin): selected text" }
+    if ($t.Accent.Name -in 'ffff00ff', $t.Surface.Name) { "$($skin.Skin): selected row" }
+    if ($t.Surface.Name -ne "ff$($skin.ListBack)") { "$($skin.Skin): background" }
+    Save-Picture "skin $($skin.Skin)"
+}
+Check 'every skin can be read' ($bad -join ', ') ''
+$mc.Skin.Clear()
 Call 'ApplyTheme' @() | Out-Null
-Save-Picture 'light'
-$mc.TreeBack = 0; $mc.TreeText = 0
-Call 'ApplyTheme' @() | Out-Null
-Check 'unreadable skin colors are not used' $plugin.ForeColor.ToArgb() ([Drawing.Color]::Gray.ToArgb())
+Check 'has colors without a skin' $list.BackColor.Name 'ff000000'
 Set-Field '_custom1' ''
 Set-Field '_custom2' ''
 

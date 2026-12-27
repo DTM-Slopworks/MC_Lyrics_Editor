@@ -4758,6 +4758,10 @@ namespace MC_Lyrics_Editor
 
             timerTicks = timerTicks + 1;
 
+            //Media Center doesn't recolor the plugin when the skin is switched, so check for that
+            if (Visible && theme != null && !theme.IsCurrent(mediaCenterReference))
+                ApplyTheme();
+
             //MessageBox.Show("DEBUG: Leaving timer1_Tick");
         }
 
