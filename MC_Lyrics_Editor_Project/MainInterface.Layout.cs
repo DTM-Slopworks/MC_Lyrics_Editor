@@ -45,8 +45,8 @@ namespace MC_Lyrics_Editor
             TableLayoutPanel root = Table(3);
             root.Dock = DockStyle.Fill;
             root.Padding = new Padding(Scaled(8));
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
-            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 66));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
             root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Scaled(260)));
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -68,30 +68,41 @@ namespace MC_Lyrics_Editor
             Controls.Add(root);
             root.BringToFront();
             statusBar.Dock = DockStyle.Bottom;
-            AutoScrollMinSize = new Size(Scaled(900), Scaled(480));
+            AutoScrollMinSize = new Size(Scaled(1000), Scaled(480));
 
             SetUpFileList();
-            txtLyricsEditor.HandleCreated += delegate { UseSkinnedScrollBars(txtLyricsEditor); };
+            foreach (Control scrolls in new Control[] { this, lstvFileList, txtLyricsEditor, pnlTrack })
+                scrolls.HandleCreated += delegate(object sender, EventArgs e) { UseSkinnedScrollBars((Control)sender); };
 
             ResumeLayout(true);
         }
 
         private TableLayoutPanel BuildTopRow()
         {
-            TableLayoutPanel row = Table(4);
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34));
+            TableLayoutPanel row = Table(5);
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 66));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
             row.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
             cboPlaylists.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            cboPlaylists.FlatStyle = FlatStyle.Flat;
             lblFileCount = Caption("");
             lblFileCount.Anchor = AnchorStyles.Left;
 
             row.Controls.Add(cboPlaylists);
             row.Controls.Add(Sized(btnRefresh));
             row.Controls.Add(lblFileCount);
+
+            FlowLayoutPanel legend = Row();
+            legend.Dock = DockStyle.None;
+            legend.Anchor = AnchorStyles.Left;
+            foreach (Label label in new Label[] { lblHasLyrics, lblNoLyrics, lblLyricsUpdated })
+            {
+                label.AutoSize = true;
+                legend.Controls.Add(label);
+            }
+            row.Controls.Add(legend);
             row.Controls.Add(Sized(btnOptions));
             return row;
         }
@@ -166,12 +177,6 @@ namespace MC_Lyrics_Editor
             FlowLayoutPanel row = Row();
             row.Controls.Add(Sized(btnPreview));
             row.Controls.Add(Sized(btnReturn));
-            foreach (Label label in new Label[] { lblHasLyrics, lblNoLyrics, lblLyricsUpdated })
-            {
-                label.AutoSize = true;
-                label.Anchor = AnchorStyles.Left;
-                row.Controls.Add(label);
-            }
             return row;
         }
 
@@ -189,6 +194,7 @@ namespace MC_Lyrics_Editor
             tlsSave = new ToolStrip();
             tlsSave.Name = "tlsSave";
             tlsSave.Items.AddRange(new ToolStripItem[] { btnReloadLyrics, btnSave });
+            btnSave.Tag = "primary";
             SetUpToolStrip(tlsSave);
             tlsSave.Dock = DockStyle.None;
             tlsSave.Anchor = AnchorStyles.Right;
@@ -226,6 +232,7 @@ namespace MC_Lyrics_Editor
             FlowLayoutPanel row = new FlowLayoutPanel();
             row.AutoSize = true;
             row.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            row.WrapContents = false;
             row.Dock = DockStyle.Fill;
             row.Margin = Padding.Empty;
             return row;
@@ -255,7 +262,7 @@ namespace MC_Lyrics_Editor
             button.AutoSize = true;
             button.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             button.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-            button.Padding = new Padding(Scaled(5), Scaled(2), Scaled(5), Scaled(2));
+            button.Padding = new Padding(Scaled(5), 0, Scaled(5), 0);
             button.FlatStyle = FlatStyle.Flat;
             button.Paint += new PaintEventHandler(Button_Paint);
             return button;
@@ -272,10 +279,19 @@ namespace MC_Lyrics_Editor
             {
                 item.DisplayStyle = ToolStripItemDisplayStyle.Text;
                 item.Margin = new Padding(0, 0, Scaled(4), Scaled(4));
-                item.Padding = new Padding(Scaled(4), Scaled(3), Scaled(4), Scaled(3));
+                if (item is ToolStripSeparator)
+                    continue;
+
+                //Split buttons ignore padding, so give every button its size directly
+                int width = TextRenderer.MeasureText(item.Text, strip.Font).Width + Scaled(12);
                 ToolStripSplitButton split = item as ToolStripSplitButton;
                 if (split != null)
+                {
                     split.DropDownButtonWidth = Scaled(16);
+                    width += split.DropDownButtonWidth;
+                }
+                item.AutoSize = false;
+                item.Size = new Size(width, Scaled(24));
             }
         }
 
@@ -364,6 +380,10 @@ namespace MC_Lyrics_Editor
                 menu.Renderer = renderer;
             ColorControls(this, theme.Back, renderer);
             ShowLegendColors();
+            foreach (Control scrolls in new Control[] { this, lstvFileList, txtLyricsEditor, pnlTrack })
+                if (scrolls.IsHandleCreated)
+                    UseSkinnedScrollBars(scrolls);
+            cboPlaylists.BorderColor = theme.Border;
             Invalidate(true);
         }
 
@@ -396,10 +416,6 @@ namespace MC_Lyrics_Editor
                     ColorControls(control, inner, renderer);
                 }
             }
-            if (lstvFileList.IsHandleCreated)
-                UseSkinnedScrollBars(lstvFileList);
-            if (txtLyricsEditor.IsHandleCreated)
-                UseSkinnedScrollBars(txtLyricsEditor);
         }
 
         private void ShowLegendColors()
@@ -445,7 +461,6 @@ namespace MC_Lyrics_Editor
             lstvFileList.DrawColumnHeader += new DrawListViewColumnHeaderEventHandler(lstvFileList_DrawColumnHeader);
             lstvFileList.DrawItem += delegate { };
             lstvFileList.DrawSubItem += new DrawListViewSubItemEventHandler(lstvFileList_DrawSubItem);
-            lstvFileList.HandleCreated += delegate { UseSkinnedScrollBars(lstvFileList); };
             lstvFileList.ClientSizeChanged += delegate { FillLastColumn(); };
 
             //A list takes its row height from its images

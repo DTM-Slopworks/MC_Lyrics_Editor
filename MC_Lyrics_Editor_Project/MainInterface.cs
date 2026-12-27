@@ -790,7 +790,7 @@ namespace MC_Lyrics_Editor
 
         #region Select Source
 
-        private void LoadPlaylists(ref ComboBox playlistsComboBox)
+        private void LoadPlaylists(ref SkinComboBox playlistsComboBox)
         {
             /*
              * Method gets a list of playlists from Media Center and populates a combobox
@@ -3821,7 +3821,7 @@ namespace MC_Lyrics_Editor
                     btnCopyName.Enabled = true;
                     txtName.Enabled = true;
                     btnCopyArtistName.Enabled = true;
-                    btnSearch.Enabled = true;
+                    btnSearch.Enabled = _searchProviders.Length > 0;
                     btnPrevNoSave.Enabled = true;               
                     btnSelectAll.Enabled = true;
                     btnClear.Enabled = true;

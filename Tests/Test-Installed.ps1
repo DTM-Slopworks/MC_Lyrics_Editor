@@ -127,7 +127,7 @@ function Test-Fit($width, $height) {
     [Windows.Forms.Application]::DoEvents()
     $cut = foreach ($c in Get-Controls $plugin) {
         if (-not $c.Visible) { continue }
-        if (($c -is [Windows.Forms.Button] -or $c -is [Windows.Forms.Label]) -and $c.Width -lt $c.PreferredSize.Width) { $c.Text }
+        if (($c -is [Windows.Forms.Button] -or $c -is [Windows.Forms.Label]) -and ($c.Width -lt $c.PreferredSize.Width -or -not $c.Text)) { $c.Name + ' ' + $c.Text }
         if ($c -is [Windows.Forms.ToolStrip] -and $c -isnot [Windows.Forms.StatusStrip]) {
             foreach ($i in $c.Items) { if ($i.Available -and ($i.Placement -ne 'Main' -or $i.Bounds.Right -gt $c.Width -or $i.Bounds.Bottom -gt $c.Height)) { $i.Text } }
         }
@@ -149,9 +149,9 @@ Set-Field '_custom1' 'Album Artist'
 Set-Field '_custom2' 'Composer'
 Call 'btnRefresh_Click' @($null, $null) | Out-Null
 Call 'ShowOptions' @() | Out-Null
-$list.Items[4].Selected = $true
+$list.Items[5].Selected = $true
 Check 'uses the skin colors' $plugin.BackColor.ToArgb() ([Drawing.Color]::FromArgb(0x13, 0x12, 0x1A).ToArgb())
-Test-Fit 900 560
+Test-Fit 1000 560
 Save-Picture 'dark-small'
 Test-Fit 1624 950
 Save-Picture 'dark-large'

@@ -91,6 +91,46 @@ namespace MC_Lyrics_Editor
         }
     }
 
+    //A drop-down list whose border and arrow follow its colors. Windows draws them white on dark ones.
+    public class SkinComboBox : ComboBox
+    {
+        private const int WM_PAINT = 0x000F;
+        private const int WM_PRINTCLIENT = 0x0318;
+
+        public Color BorderColor = SystemColors.ControlDark;
+
+        public SkinComboBox()
+        {
+            FlatStyle = FlatStyle.Flat;
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            base.WndProc(ref m);
+            if (m.Msg == WM_PAINT)
+                using (Graphics graphics = Graphics.FromHwnd(Handle))
+                    DrawFrame(graphics);
+            else if (m.Msg == WM_PRINTCLIENT)
+                using (Graphics graphics = Graphics.FromHdc(m.WParam))
+                    DrawFrame(graphics);
+        }
+
+        private void DrawFrame(Graphics graphics)
+        {
+            int arrowWidth = SystemInformation.VerticalScrollBarWidth + 2;
+            Rectangle arrow = new Rectangle(Width - arrowWidth, 0, arrowWidth, Height);
+            using (Brush brush = new SolidBrush(BackColor))
+                graphics.FillRectangle(brush, arrow);
+
+            int size = Math.Max(3, Height / 7);
+            int x = arrow.X + arrow.Width / 2, y = (Height - size) / 2;
+            using (Brush brush = new SolidBrush(ForeColor))
+                graphics.FillPolygon(brush, new Point[] { new Point(x - size, y), new Point(x + size, y), new Point(x, y + size) });
+            using (Pen pen = new Pen(BorderColor))
+                graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+        }
+    }
+
     //Draws toolbars and menus in the skin's colors
     public class SkinRenderer : ToolStripProfessionalRenderer
     {
@@ -125,11 +165,12 @@ namespace MC_Lyrics_Editor
         private void DrawButton(ToolStripItemRenderEventArgs e)
         {
             Rectangle bounds = new Rectangle(0, 0, e.Item.Width - 1, e.Item.Height - 1);
-            Color fill = theme.Button;
+            bool primary = "primary".Equals(e.Item.Tag);
+            Color fill = primary ? theme.Accent : theme.Button;
             if (!e.Item.Enabled)
                 fill = theme.Surface;
             else if (e.Item.Pressed || e.Item.Selected)
-                fill = theme.Border;
+                fill = SkinTheme.Mix(fill, theme.Text, 0.15);
             using (Brush brush = new SolidBrush(fill))
                 e.Graphics.FillRectangle(brush, bounds);
             using (Pen pen = new Pen(e.Item.Enabled ? theme.Border : theme.Button))
@@ -138,7 +179,8 @@ namespace MC_Lyrics_Editor
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            Color color = e.Item.Enabled ? theme.Text : SkinTheme.Mix(theme.Back, theme.Text, 0.4);
+            Color enabled = "primary".Equals(e.Item.Tag) ? theme.AccentText : theme.Text;
+            Color color = e.Item.Enabled ? enabled : SkinTheme.Mix(theme.Back, theme.Text, 0.4);
             TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, color, e.TextFormat);
         }
 

@@ -90,7 +90,7 @@ namespace MC_Lyrics_Editor
             this.btnReloadLyrics = new System.Windows.Forms.ToolStripButton();
             this.btnSave = new System.Windows.Forms.ToolStripButton();
             this.btnRefresh = new System.Windows.Forms.Button();
-            this.cboPlaylists = new System.Windows.Forms.ComboBox();
+            this.cboPlaylists = new SkinComboBox();
             this.btnPrevNoSave = new System.Windows.Forms.Button();
             this.btnNextNoSave = new System.Windows.Forms.Button();
             this.btnNext = new System.Windows.Forms.Button();
@@ -159,6 +159,7 @@ namespace MC_Lyrics_Editor
             // 
             this.btnCopyArtistName.Enabled = false;
             this.btnCopyArtistName.Name = "btnCopyArtistName";
+            this.btnCopyArtistName.Text = "Copy artist and name";
             this.btnCopyArtistName.Click += new System.EventHandler(this.btnCopyArtistName_Click);
             // 
             // btnCopyName
@@ -781,13 +782,11 @@ namespace MC_Lyrics_Editor
             // 
             // lblCustom5
             // 
-            this.lblCustom5.Enabled = false;
             this.lblCustom5.Name = "lblCustom5";
             this.lblCustom5.Text = "Custom 5";
             // 
             // lblCustom6
             // 
-            this.lblCustom6.Enabled = false;
             this.lblCustom6.Name = "lblCustom6";
             this.lblCustom6.Text = "Custom 6";
             // 
@@ -829,25 +828,21 @@ namespace MC_Lyrics_Editor
             // 
             // lblCustom3
             // 
-            this.lblCustom3.Enabled = false;
             this.lblCustom3.Name = "lblCustom3";
             this.lblCustom3.Text = "Custom 3";
             // 
             // lblCustom2
             // 
-            this.lblCustom2.Enabled = false;
             this.lblCustom2.Name = "lblCustom2";
             this.lblCustom2.Text = "Custom 2";
             // 
             // lblCustom1
             // 
-            this.lblCustom1.Enabled = false;
             this.lblCustom1.Name = "lblCustom1";
             this.lblCustom1.Text = "Custom 1";
             // 
             // lblCustom4
             // 
-            this.lblCustom4.Enabled = false;
             this.lblCustom4.Name = "lblCustom4";
             this.lblCustom4.Text = "Custom 4";
             // 
@@ -925,7 +920,7 @@ namespace MC_Lyrics_Editor
         private System.Windows.Forms.Button btnCopyAlbum;
         private System.Windows.Forms.Button btnCopyArtist;
         private System.Windows.Forms.Button btnRefresh;
-        private System.Windows.Forms.ComboBox cboPlaylists;
+        private SkinComboBox cboPlaylists;
         private System.Windows.Forms.Button btnNextNoSave;
         private System.Windows.Forms.Button btnNext;
         private System.Windows.Forms.Button btnPrevious;
