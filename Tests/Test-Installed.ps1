@@ -155,6 +155,16 @@ Test-Fit 1000 560
 Save-Picture 'dark-small'
 Test-Fit 1624 950
 Save-Picture 'dark-large'
+# Lay it out again with a font as big as 125% display scaling makes it
+$plugin.Controls.Clear()
+$plugin.Controls.Add((Get-Field 'statusBar'))
+$plugin.Font = New-Object Drawing.Font 'Segoe UI', 11.25
+Call 'BuildLayout' @() | Out-Null
+Call 'ApplyTheme' @() | Out-Null
+Call 'ShowOptions' @() | Out-Null
+Test-Fit 1250 700
+Test-Fit 2030 1188
+Save-Picture 'dark-125-percent'
 $mc.TreeBack = 0xF0F0F0; $mc.TreeText = 0x202020
 Call 'ApplyTheme' @() | Out-Null
 Save-Picture 'light'

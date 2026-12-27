@@ -32,10 +32,10 @@ namespace MC_Lyrics_Editor
 
         #region Layout
 
-        //Converts a size at 100% scaling, where the 9 point font is 15 pixels high
+        //Converts a size at 100% scaling, where the 9 point font is 16 pixels high
         private int Scaled(int pixels)
         {
-            return (int)Math.Round(pixels * this.Font.Height / 15.0);
+            return (int)Math.Round(pixels * this.Font.Height / 16.0);
         }
 
         private void BuildLayout()
