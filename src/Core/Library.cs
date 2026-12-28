@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace LyricsEditor
 {
@@ -40,7 +41,8 @@ namespace LyricsEditor
 
         /// <summary>Plays one track, remembering what was in Playing Now.</summary>
         void Preview(ITrack track);
-        void ReturnToPlayingNow();
+        /// <summary>Ends once the interrupted track is back where it was.</summary>
+        Task ReturnToPlayingNow();
         bool Previewing { get; }
 
         /// <summary>A color of the current skin as blue-green-red, or -1.</summary>

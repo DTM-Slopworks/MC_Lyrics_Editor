@@ -280,7 +280,7 @@ $('previousMenu').addEventListener('click', () => showMenu($('previousMenu'), [{
 const nextWithout = () => list.view.slice(list.position + 1).find(id => !list.all.get(id).hasLyrics);
 
 $('preview').addEventListener('click', attempt(async () => { $('return').disabled = !await call('preview', { track: track.id }); }));
-$('return').addEventListener('click', attempt(async () => { $('return').disabled = !await call('return'); }));
+$('return').addEventListener('click', attempt(async () => { $('return').disabled = true; $('return').disabled = !await call('return'); }));
 
 $('copyBoth').addEventListener('click', () => { const { artist, name } = currentEdit(); copyText([artist, name].filter(Boolean).join(' - ')); });
 $('find').addEventListener('click', attempt(() => finder.find()));

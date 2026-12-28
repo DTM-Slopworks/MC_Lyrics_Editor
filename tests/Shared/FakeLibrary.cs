@@ -45,11 +45,12 @@ public class FakeLibrary : ILibrary
         LastFilters = filters.ToList();
         return index < 0 ? PlayingNow : Playlists[index].Tracks;
     }
-    public IReadOnlyList<string> GetFields() => Fields;
+    public int FieldReads;
+    public IReadOnlyList<string> GetFields() { FieldReads++; return Fields; }
     public void CreateField(string name) => Fields.Add(name);
     public bool Previewing { get; private set; }
     public void Preview(ITrack track) => Previewing = true;
-    public void ReturnToPlayingNow() => Previewing = false;
+    public Task ReturnToPlayingNow() { Previewing = false; return Task.CompletedTask; }
 
     public int GetSkinColor(string item, string attribute)
     {

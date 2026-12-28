@@ -33,8 +33,8 @@ function desktopPicture(name) {
     [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save('${path.resolve(pictures, `${name}-${bits}bit.png`)}')`]);
 }
 
-async function start() {
-  const host = spawn(exe, { env: { ...process.env, FAKE_MC_FOLDER: folder } });
+async function start(environment = {}) {
+  const host = spawn(exe, { env: { ...process.env, FAKE_MC_FOLDER: folder, ...environment } });
   host.stdout.on('data', data => process.stdout.write(`      host: ${data}`));
   host.stderr.on('data', data => process.stdout.write(`      host: ${data}`));
   const closed = new Promise(resolve => host.once('exit', resolve));
@@ -56,7 +56,7 @@ let openPages = () => [];
   execFileSync('reg', ['add', 'HKCU\\Software\\J. River\\Media Jukebox\\Plugins\\Interface\\Lyrics Editor\\Options', '/v', 'INDENTSIZE', '/d', '3', '/f']);
 
   skin('22222d', '737c8d');
-  let { host, browser, page, closed } = await start();
+  let { host, browser, page, closed } = await start({ FAKE_MC_PLAYING: '1' });
   const lyrics = page.locator('#lyrics');
   const row = name => page.locator('.row', { has: page.getByText(name, { exact: true }) });
   const openTrack = async name => { await row(name).click(); await page.waitForFunction(name => document.querySelector('[data-field=name]').value === name, name); };
@@ -91,10 +91,13 @@ let openPages = () => [];
   ok('copies and pastes through the clipboard');
 
   await page.locator('#preview').click();
-  await until('the track plays alone', () => state().playing.length === 1 && state().state === 2);
+  await until('the track plays', () => state().playing.length === 41 && state().position === 40 && state().playing[40] === 'Track 3');
+  await openTrack('Track 7');
+  await page.locator('#preview').click();
+  await until('another track plays', () => state().playing.length === 41 && state().position === 40 && state().playing[40] === 'Track 7');
   await page.locator('#return').click();
-  await until('Playing Now is put back', () => state().playing.length === 40 && state().state === 1);
-  ok('previews a track and returns');
+  await until('the interrupted track goes on where it was', () => state().playing.length === 40 && state().position === 3 && state().state === 2 && state().time >= 42 && state().time < 60);
+  ok('previews tracks, and returns to the place in the track that was playing');
 
   await openTrack('Track 5');
   await lyrics.fill('Typed, then hidden');
@@ -153,6 +156,18 @@ let openPages = () => [];
   ({ host, browser, page, closed } = await start());
   assert.equal(await page.locator('#site').inputValue(), 'Example');
   ok('remembers its settings after a restart');
+  await page.locator('#preview').click();
+  await until('the track plays', () => state().position === 40);
+  await page.locator('#return').click();
+  await until('the paused track is back where it was', () => state().playing.length === 40 && state().position === 3 && state().state === 1 && state().time >= 42 && state().time < 60);
+  ok('returns to a paused track');
+
+  await page.locator('#playlist').selectOption('Big');
+  await page.locator('#count', { hasText: '3,000 tracks' }).waitFor();
+  ok('loads a long playlist');
+  const log = fs.readFileSync(path.join(process.env.LOCALAPPDATA, 'Lyrics Editor', 'log.txt'), 'utf8').trim();
+  console.log(log.split('\n').slice(-25).map(line => '      log: ' + line).join('\n'));
+  assert.match(log, /load took \d+ ms, \d+ ms of it in \d+ calls to Media Center/);
   command('close');
   await Promise.race([closed, pause(20000)]);
   console.log('All passed');

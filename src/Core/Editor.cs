@@ -70,6 +70,7 @@ namespace LyricsEditor
         private ITrackList tracks;
         private bool cancelled;
         private int loads;
+        private bool? statusFieldExists;
         private List<Undo> lastBatch = new List<Undo>();
 
         private class Undo { public int Id; public string Before, After, StatusBefore; }
@@ -92,7 +93,9 @@ namespace LyricsEditor
             Settings = settings;
         }
 
-        public bool StatusFieldExists { get { return library.GetFields().Contains(StatusField); } }
+        /// <summary>Remembered until the list is loaded again, because Media Center has hundreds of fields to look through.</summary>
+        public bool StatusFieldExists { get { return (statusFieldExists ?? (statusFieldExists = library.GetFields().Contains(StatusField))).Value; } }
+        public void ForgetFields() { statusFieldExists = null; }
         private bool TrackStatus { get { return Settings.SaveStatus && StatusFieldExists; } }
 
         /// <param name="playlist">A position in the library's playlists, or -1 for Playing Now</param>
@@ -102,6 +105,7 @@ namespace LyricsEditor
             int load = ++loads;
             lastBatch.Clear();
             Unsaved = null;
+            ForgetFields();
             bool status = TrackStatus;
 
             List<string> filters = new List<string>();
@@ -472,7 +476,7 @@ namespace LyricsEditor
             {
                 if ((canCancel && cancelled) || !action(items[i]))
                     return false;
-                if (sinceBreath.ElapsedMilliseconds > 40)
+                if (sinceBreath.ElapsedMilliseconds > 100)
                 {
                     Progress(label, i + 1, items.Count);
                     await Breathe();

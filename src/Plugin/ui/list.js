@@ -103,7 +103,10 @@ export class TrackList {
   }
 
   async describe(row) {
+    clearTimeout(this.describing);
     if (!row || row.title || !this.tooltips) return;
+    // Not for every row that the mouse passes, because Media Center may look at the file
+    await new Promise(resolve => { this.describing = setTimeout(resolve, 200); });
     row.title = await call('describe', { track: +row.dataset.id }).catch(() => '');
   }
 

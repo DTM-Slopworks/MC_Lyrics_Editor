@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -22,13 +23,14 @@ public class FakeMediaCenter
     private readonly FakePlaying playing = new FakePlaying();
     private readonly FakeFields fields = new FakeFields();
     private readonly FakePlayback playback = new FakePlayback();
+    public static FakeFile ByKey(int key) { return Library.Values.First(f => f.Key == key); }
     private int skinning = 1;
 
     public FakeMediaCenter()
     {
         for (int i = 1; i <= 40; i++)
         {
-            FakeFile file = new FakeFile { Name = "Track " + i, Artist = i % 2 == 0 ? "Wyld Stallyns" : "Rufus", Album = "Demo", Filename = @"C:\Music\Track " + i + ".mp3" };
+            FakeFile file = new FakeFile { Name = "Track " + i, Artist = i % 2 == 0 ? "Wyld Stallyns" : "Rufus", Album = "Demo", Filename = @"C:\Music\Track " + i + ".mp3", Key = 100 + i };
             file.SetFirst(i % 4 == 0 ? "" : "Be excellnt to each other\r\nParty on, dude " + i);
             Library[file.Filename] = file;
             playing.Files.Add(file);
@@ -44,6 +46,8 @@ public class FakeMediaCenter
             {
                 skinning = current.skinning,
                 state = current.playback.State,
+                position = current.playing.Position,
+                time = current.playback.Position,
                 playing = current.playing.Files.Select(f => f.Name),
                 tracks = Library.Values.ToDictionary(f => f.Name, f => new { f.Artist, f.Album, f.Lyrics, f.Rating, f.Fields })
             }));
@@ -90,6 +94,8 @@ public class FakeFile
         return field == "Duration" ? "233.5" : Fields.TryGetValue(field, out value) ? value : "";
     }
     public void Set(string field, string value) { Fields[field] = value; FakeMediaCenter.Changed(); }
+    [ComVisible(false)] public int Key { get; set; }
+    public int GetKey() { return Key; }
     public string GetAvailableFilename() { return Filename; }
     public string GetFormattedDuration() { return "3:53"; }
     public string GetFormattedFileSize() { return "3 MB"; }
@@ -101,7 +107,7 @@ public class FakeFiles
     [ComVisible(false)] public List<FakeFile> Files { get; } = new List<FakeFile>();
     public int GetNumberFiles() { return Files.Count; }
     public FakeFile GetFile(int index) { return Files[index]; }
-    public void AddFile(string filename) { Files.Add(FakeMediaCenter.Library[filename]); }
+    public void AddFileByKey(int key) { Files.Add(FakeMediaCenter.ByKey(key)); }
     public void Filter(string search) { }
 }
 
@@ -109,37 +115,55 @@ public class FakeFiles
 public class FakePlaying
 {
     [ComVisible(false)] public List<FakeFile> Files { get; } = new List<FakeFile>();
-    public int Position { get; set; }
+    private int position = 3;
+    public int Position { get { return position; } set { position = value; FakeMediaCenter.Changed(); } }
     public int GetNumberFiles() { return Files.Count; }
     public FakeFile GetFile(int index) { return Files[index]; }
-    public void AddFile(string filename, int index) { Files.Insert(index, FakeMediaCenter.Library[filename]); FakeMediaCenter.Changed(); }
-    public void RemoveAllFiles() { Files.Clear(); FakeMediaCenter.Changed(); }
+    public bool AddFileByKey(int key, int index) { Files.Insert(index, FakeMediaCenter.ByKey(key)); FakeMediaCenter.Changed(); return true; }
+    public bool RemoveFile(int index) { Files.RemoveAt(index); FakeMediaCenter.Changed(); return true; }
 }
 
 [ClassInterface(ClassInterfaceType.AutoDispatch)]
 public class FakePlayback
 {
-    public int State { get; set; } = 1;
-    public int Position { get; set; }
-    public void Play() { State = 2; FakeMediaCenter.Changed(); }
-    public void Pause() { State = 1; FakeMediaCenter.Changed(); }
+    //Starts in the middle of a track: paused, or playing if the test asks for that
+    private int state = Environment.GetEnvironmentVariable("FAKE_MC_PLAYING") == null ? 1 : 2, start = 42;
+    private Stopwatch opening = null, playing = Stopwatch.StartNew();
+
+    //Like a file on a slow drive: until it has been opened, it is waiting, and going to a time does nothing
+    private bool Opening { get { return opening != null && opening.ElapsedMilliseconds < 500; } }
+    public int State { get { return Opening ? 3 : state; } }
+    public int Position
+    {
+        get { return Opening || state == 0 ? 0 : start + (state == 2 ? (int)playing.Elapsed.TotalSeconds : 0); }
+        set { if (!Opening && state != 0) Go(value, state); }
+    }
+    public void Play() { opening = Stopwatch.StartNew(); Go(0, 2); }
+    public void Stop() { opening = null; Go(0, 0); }
+    public void Pause() { Go(Position, state == 2 ? 1 : 2); }
+    private void Go(int time, int newState) { start = time; state = newState; playing.Restart(); FakeMediaCenter.Changed(); }
 }
 
 [ClassInterface(ClassInterfaceType.AutoDispatch)]
 public class FakePlaylists
 {
-    public int GetNumberPlaylists() { return 1; }
-    public FakePlaylist GetPlaylist(int index) { return new FakePlaylist(); }
+    public int GetNumberPlaylists() { return 2; }
+    public FakePlaylist GetPlaylist(int index) { return new FakePlaylist { Big = index == 1 }; }
 }
 
 [ClassInterface(ClassInterfaceType.AutoDispatch)]
 public class FakePlaylist
 {
-    public string Name { get { return "Party"; } }
+    [ComVisible(false)] public bool Big { get; set; }
+    public string Name { get { return Big ? "Big" : "Party"; } }
     public FakeFiles GetFiles()
     {
         FakeFiles files = new FakeFiles();
-        files.Files.AddRange(FakeMediaCenter.Library.Values.Take(10));
+        if (Big)
+            for (int i = 0; i < 3000; i++)
+                files.Files.Add(new FakeFile { Name = "Song " + i });
+        else
+            files.Files.AddRange(FakeMediaCenter.Library.Values.Take(10));
         return files;
     }
 }

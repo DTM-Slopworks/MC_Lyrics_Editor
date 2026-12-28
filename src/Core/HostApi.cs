@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
@@ -57,6 +58,9 @@ namespace LyricsEditor
         private readonly Dictionary<string, Func<JObject, Task<object>>> methods;
 
         public SkinTheme Theme { get; private set; }
+        /// <summary>Called before and after each request, with its name and how long it took, to log what is slow.</summary>
+        public Action<string> Starting { get; set; } = method => { };
+        public Action<string, TimeSpan> Finished { get; set; } = (method, time) => { };
 
         public HostApi(Editor editor, ILibrary library, IShell shell, SettingsStore store, Action<string> send)
         {
@@ -110,7 +114,7 @@ namespace LyricsEditor
                 ["openOutside"] = p => { OpenOutside((string)p["address"]); return Now(null); },
 
                 ["preview"] = p => { editor.Preview((int)p["track"]); return Now(library.Previewing); },
-                ["return"] = p => { library.ReturnToPlayingNow(); return Now(library.Previewing); },
+                ["return"] = async p => { await library.ReturnToPlayingNow(); return library.Previewing; },
                 ["readClipboard"] = p => Now(shell.ReadClipboard()),
                 ["writeClipboard"] = p => { shell.WriteClipboard((string)p["text"]); return Now(null); },
 
@@ -118,11 +122,12 @@ namespace LyricsEditor
                 ["spelling"] = p => Now(shell.CheckSpelling((string)p["text"], editor.Settings.SpellingLanguage)),
                 ["learnWord"] = p => { shell.AddToDictionary((string)p["word"], editor.Settings.SpellingLanguage); return Now(null); },
 
-                ["fields"] = p => Now(library.GetFields().Distinct().OrderBy(f => f).ToList()),
+                ["fields"] = p => { editor.ForgetFields(); return Now(library.GetFields().Distinct().OrderBy(f => f).ToList()); },
                 ["createStatusField"] = p =>
                 {
                     if (!editor.StatusFieldExists)
                         library.CreateField(Editor.StatusField);
+                    editor.ForgetFields();
                     return Now(editor.StatusFieldExists);
                 },
                 ["saveSettings"] = p =>
@@ -162,7 +167,10 @@ namespace LyricsEditor
                 Func<JObject, Task<object>> handler;
                 if (!methods.TryGetValue(method ?? "", out handler))
                     throw new InvalidOperationException("The interface asked for something unknown: " + method);
+                Starting(method);
+                Stopwatch time = Stopwatch.StartNew();
                 object result = await handler(request["params"] as JObject ?? new JObject());
+                Finished(method, time.Elapsed);
                 Send(new { id, result });
             }
             catch (Exception e)

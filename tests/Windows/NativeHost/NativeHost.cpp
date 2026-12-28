@@ -12,6 +12,47 @@
 CComModule _Module;
 static HWND container;
 
+// The stand-in Media Center is written in .NET, and .NET would hand its objects straight to the plugin.
+// This stands between them, so the plugin gets native objects and calls them as it does Media Center's.
+class Native : public IDispatch
+{
+    CComPtr<IDispatch> inner;
+    LONG references = 1;
+
+public:
+    explicit Native(IDispatch* object) : inner(object) {}
+    virtual ~Native() {}
+
+    STDMETHODIMP QueryInterface(REFIID id, void** result) override
+    {
+        *result = id == IID_IUnknown || id == IID_IDispatch ? this : nullptr;
+        if (!*result) return E_NOINTERFACE;
+        AddRef();
+        return S_OK;
+    }
+    STDMETHODIMP_(ULONG) AddRef() override { return InterlockedIncrement(&references); }
+    STDMETHODIMP_(ULONG) Release() override
+    {
+        LONG left = InterlockedDecrement(&references);
+        if (!left) delete this;
+        return left;
+    }
+    STDMETHODIMP GetTypeInfoCount(UINT* count) override { return inner->GetTypeInfoCount(count); }
+    STDMETHODIMP GetTypeInfo(UINT index, LCID locale, ITypeInfo** info) override { return inner->GetTypeInfo(index, locale, info); }
+    STDMETHODIMP GetIDsOfNames(REFIID id, LPOLESTR* names, UINT count, LCID locale, DISPID* ids) override { return inner->GetIDsOfNames(id, names, count, locale, ids); }
+    STDMETHODIMP Invoke(DISPID member, REFIID id, LCID locale, WORD flags, DISPPARAMS* arguments, VARIANT* result, EXCEPINFO* error, UINT* wrong) override
+    {
+        HRESULT code = inner->Invoke(member, id, locale, flags, arguments, result, error, wrong);
+        if (SUCCEEDED(code) && result && result->vt == VT_DISPATCH && result->pdispVal)
+        {
+            IDispatch* object = result->pdispVal;
+            result->pdispVal = new Native(object);
+            object->Release();
+        }
+        return code;
+    }
+};
+
 static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM w, LPARAM l)
 {
     if (message == WM_SIZE && container)
@@ -71,7 +112,9 @@ int wmain()
             !Check(control.QueryInterface(&plugin), "Getting the plugin's methods") ||
             !Check(mediaCenter.CoCreateInstance(L"LyricsEditorTests.FakeMediaCenter"), "Creating the stand-in"))
             return 1;
-        CComVariant argument(mediaCenter);
+        CComPtr<IDispatch> native;
+        native.Attach(new Native(mediaCenter));
+        CComVariant argument(native);
         if (!Check(plugin.Invoke1(L"Init", &argument), "Init"))
             return 1;
     }

@@ -53,6 +53,8 @@ namespace LyricsEditor
                 SettingsStore store = new SettingsStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lyrics Editor"), ReadOldSetting);
                 LrcLib service = new LrcLib(new HttpClientHandler { SslProtocols = SslProtocols.Tls12 });
                 api = new HostApi(new Editor(library, service, store.Load()), library, this, store, Send);
+                api.Starting = method => ComObject.StartCounting();
+                api.Finished = LogTime;
                 ShowThemeColors();
 
                 timer.Tick += (s, e) => Guard(Tick);
@@ -122,6 +124,13 @@ namespace LyricsEditor
         }
 
         #region Messages between the page and the plugin
+
+        //So the log shows whether waiting is due to Media Center, the drive that the files are on, or the plugin
+        private static void LogTime(string method, TimeSpan time)
+        {
+            if (method == "load" || method == "save" || method == "preview" || method == "return" || time.TotalMilliseconds > 250)
+                Log(string.Format("{0} took {1:0} ms, {2}", method, time.TotalMilliseconds, ComObject.Counted));
+        }
 
         private void Receive(string message)
         {

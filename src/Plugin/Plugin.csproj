@@ -14,7 +14,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
-    <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Net.Http" />
     <ProjectReference Include="../Core/Core.csproj" />
     <None Include="ui/**" CopyToOutputDirectory="PreserveNewest" />

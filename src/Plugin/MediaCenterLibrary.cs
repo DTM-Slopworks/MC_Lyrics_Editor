@@ -1,148 +1,224 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
-using Microsoft.CSharp.RuntimeBinder;
+using System.Threading.Tasks;
 
 namespace LyricsEditor
 {
     /// <summary>
     /// Media Center's library, through the MJAutomation object that it gives plugins. Every call is
-    /// looked up by name when it is made, so this builds without Media Center and isn't tied to one
-    /// version of it. See https://wiki.jriver.com/index.php/Media_Center_Automation
+    /// made by name, so this builds without Media Center and isn't tied to one version of it.
+    /// See https://wiki.jriver.com/index.php/Media_Center_Automation
     /// </summary>
     public class MediaCenterLibrary : ILibrary
     {
-        private const int Paused = 1, Playing = 2;
+        private const int Stopped = 0, Paused = 1, Playing = 2;
 
-        private readonly dynamic mediaCenter;
-        private Action putBack;
+        private readonly ComObject mediaCenter;
+        private Interrupted interrupted;
+        private int previews;
 
-        public MediaCenterLibrary(object automation) { mediaCenter = automation; }
+        public MediaCenterLibrary(object automation) { mediaCenter = new ComObject(automation, "MediaCenter"); }
+
+        private ComObject Playlists { get { return mediaCenter.Get("Playlists", "GetPlaylists"); } }
+        private ComObject PlayingNow { get { return mediaCenter.Get("PlayingNow", "GetCurPlaylist"); } }
+        private ComObject Playback { get { return mediaCenter.Get("Playback", "GetPlayback"); } }
+        private ComObject Fields { get { return mediaCenter.Get("Fields", "GetFields"); } }
 
         /// <summary>Media Center's own skinning only colors parts of a .NET plugin, so the plugin does all of it.</summary>
-        public void TurnOffSkinning() { mediaCenter.EnableSkinning(0); }
+        public void TurnOffSkinning() { mediaCenter.Call("EnableSkinning", 0); }
 
         public int GetSkinColor(string item, string attribute)
         {
-            try { return (int)mediaCenter.GetSkinInfo(item, attribute); }
-            catch (RuntimeBinderException) { return -1; }
+            try { return mediaCenter.Number("GetSkinInfo", item, attribute); }
             catch (COMException) { return -1; }
         }
 
         public IReadOnlyList<string> GetPlaylists()
         {
-            dynamic playlists = mediaCenter.GetPlaylists();
-            int count = (int)playlists.GetNumberPlaylists();
-            List<string> names = new List<string>(count);
-            for (int i = 0; i < count; i++)
-                names.Add((string)playlists.GetPlaylist(i).Name ?? "");
-            return names;
+            ComObject playlists = Playlists;
+            return Enumerable.Range(0, playlists.Number("GetNumberPlaylists")).Select(i => playlists.Get("Playlist", "GetPlaylist", i).Text("Name")).ToList();
         }
 
         public ITrackList GetTracks(int index, IEnumerable<string> filters)
         {
             //Playing Now is copied, because it can change while the editor is showing it
-            dynamic files = index < 0 ? CopyPlayingNow() : mediaCenter.GetPlaylists().GetPlaylist(index).GetFiles();
+            ComObject files = index < 0 ? CopyPlayingNow() : Playlists.Get("Playlist", "GetPlaylist", index).Get("Files", "GetFiles");
             foreach (string filter in filters)
-                files.Filter(filter);
+                files.Call("Filter", filter);
             return new TrackList(files);
         }
 
-        private dynamic CopyPlayingNow()
+        private ComObject CopyPlayingNow()
         {
-            dynamic files = mediaCenter.CreateFiles(), playingNow = mediaCenter.GetCurPlaylist();
-            int count = (int)playingNow.GetNumberFiles();
+            ComObject files = mediaCenter.Get("Files", "CreateFiles"), playingNow = PlayingNow;
+            int count = playingNow.Number("GetNumberFiles");
+            //By key and not by name, so Media Center has no reason to look for the files, which may be on a slow network drive
             for (int i = 0; i < count; i++)
-                files.AddFile((string)playingNow.GetFile(i).Filename);
+                files.Call("AddFileByKey", KeyAt(playingNow, i));
             return files;
         }
 
+        private static int KeyAt(ComObject files, int index) { return files.Get("File", "GetFile", index).Number("GetKey"); }
+
         public IReadOnlyList<string> GetFields()
         {
-            dynamic fields = mediaCenter.GetFields();
-            int count = (int)fields.GetNumberFields();
-            List<string> names = new List<string>(count);
-            for (int i = 0; i < count; i++)
-                names.Add((string)fields.GetField(i).GetName(false) ?? "");
-            return names;
+            ComObject fields = Fields;
+            return Enumerable.Range(0, fields.Number("GetNumberFields")).Select(i => fields.Get("Field", "GetField", i).Text("GetName", false)).ToList();
         }
 
-        public void CreateField(string name) { mediaCenter.GetFields().CreateFieldSimple(name, name, 1, 1); }
+        public void CreateField(string name) { Fields.Call("CreateFieldSimple", name, name, 1, 1); }
 
-        public bool Previewing { get { return putBack != null; } }
+        #region Preview
 
+        /// <summary>What was playing before a preview, and what the preview did to Playing Now.</summary>
+        private class Interrupted
+        {
+            public int Position, Key, Time, State;
+            public int Preview;
+            /// <summary>False if the previewed track was already in Playing Now, and Media Center didn't add it again</summary>
+            public bool Added;
+        }
+
+        public bool Previewing { get { return interrupted != null; } }
+
+        /// <summary>
+        /// Plays the track from the end of Playing Now, so the rest of Playing Now stays as it is.
+        /// Emptying it and filling it again takes long if there is much in it.
+        /// </summary>
         public void Preview(ITrack track)
         {
-            dynamic playback = mediaCenter.GetPlayback(), playingNow = mediaCenter.GetCurPlaylist();
+            previews++;
+            ComObject playback = Playback, playingNow = PlayingNow;
+            int key = ((Track)track).Key;
 
             //A second preview must not replace what was playing before the first
-            if (putBack == null)
+            Interrupted before = interrupted;
+            if (before == null)
             {
-                dynamic files = CopyPlayingNow();
-                int position = (int)playingNow.Position, time = (int)playback.Position, state = (int)playback.State;
-                putBack = () => PutBack(files, position, time, state);
+                int position = playingNow.Number("Position"), files = playingNow.Number("GetNumberFiles");
+                before = new Interrupted { Position = position, Time = playback.Number("Position"), State = playback.Number("State") };
+                before.Key = position >= 0 && position < files ? KeyAt(playingNow, position) : -1;
             }
+            else
+                RemovePreview(playingNow, before);
 
-            playingNow.RemoveAllFiles();
-            playingNow.AddFile(track.Filename, 0);
-            playingNow.Position = 0;
-            playback.Play();
+            int count = playingNow.Number("GetNumberFiles");
+            playingNow.Call("AddFileByKey", key, count);
+            before.Preview = key;
+            before.Added = playingNow.Number("GetNumberFiles") > count;
+            interrupted = before;
+
+            int at = before.Added ? count : Find(playingNow, key, 0);
+            if (at < 0)
+                throw new InvalidOperationException("Media Center didn't add the track to Playing Now.");
+            playback.Call("Stop");
+            playingNow.Put("Position", at);
+            playback.Call("Play");
         }
 
-        public void ReturnToPlayingNow()
+        public async Task ReturnToPlayingNow()
         {
-            Action action = putBack;
-            putBack = null;
-            action?.Invoke();
-        }
-
-        private void PutBack(dynamic files, int position, int time, int state)
-        {
-            dynamic playback = mediaCenter.GetPlayback(), playingNow = mediaCenter.GetCurPlaylist();
-            playingNow.RemoveAllFiles();
-            int count = (int)files.GetNumberFiles();
-            for (int i = 0; i < count; i++)
-                playingNow.AddFile((string)files.GetFile(i).Filename, i);
-            if (count == 0)
+            Interrupted before = interrupted;
+            interrupted = null;
+            if (before == null)
                 return;
 
-            playingNow.Position = position;
-            if (state == Playing || state == Paused)
+            int preview = ++previews;
+            ComObject playback = Playback, playingNow = PlayingNow;
+            if (Find(playingNow, before.Preview, playingNow.Number("GetNumberFiles") - 1) < 0)
+                return; //Something else was played in the meantime, so leave that alone
+
+            playback.Call("Stop");
+            RemovePreview(playingNow, before);
+            int position = Find(playingNow, before.Key, before.Position);
+            if (position < 0)
+                return;
+            playingNow.Put("Position", position);
+            if (before.State == Stopped)
+                return;
+
+            playback.Call("Play");
+            await Seek(playback, before.Time, () => preview == previews && playingNow.Number("Position") == position);
+            if (before.State == Paused && preview == previews && playback.Number("State") == Playing)
+                playback.Call("Pause");
+        }
+
+        /// <summary>
+        /// Goes to a time in the track that has just been started. Media Center ignores that until it
+        /// has opened the file, which takes a while from a network drive, so this makes sure that it worked.
+        /// </summary>
+        private static async Task Seek(ComObject playback, int time, Func<bool> stillWanted)
+        {
+            if (time < 1)
+                return;
+            int there = 0;
+            for (Stopwatch waited = Stopwatch.StartNew(); waited.Elapsed.TotalSeconds < 20 && there < 3 && stillWanted(); await Task.Delay(100))
             {
-                playback.Play();
-                playback.Position = time;
-                if (state == Paused)
-                    playback.Pause();
+                if (playback.Number("State") != Playing)
+                    continue;
+                if (playback.Number("Position") >= time - 1)
+                    there++;
+                else
+                {
+                    there = 0;
+                    playback.Put("Position", time);
+                }
             }
         }
+
+        private static void RemovePreview(ComObject playingNow, Interrupted before)
+        {
+            int at = before.Added ? Find(playingNow, before.Preview, playingNow.Number("GetNumberFiles") - 1) : -1;
+            if (at >= 0)
+                playingNow.Call("RemoveFile", at);
+            before.Added = false;
+        }
+
+        /// <returns>Where a track is in Playing Now, looking first where it is expected and then from the end, or -1</returns>
+        private static int Find(ComObject playingNow, int key, int expected)
+        {
+            int count = playingNow.Number("GetNumberFiles");
+            if (expected >= 0 && expected < count && KeyAt(playingNow, expected) == key)
+                return expected;
+            for (int i = count - 1; i >= 0; i--)
+                if (KeyAt(playingNow, i) == key)
+                    return i;
+            return -1;
+        }
+
+        #endregion
 
         private class TrackList : ITrackList
         {
-            private readonly dynamic files;
-            public TrackList(object files)
+            private readonly ComObject files;
+            public TrackList(ComObject files)
             {
                 this.files = files;
-                Count = (int)this.files.GetNumberFiles();
+                Count = files.Number("GetNumberFiles");
             }
             public int Count { get; }
-            public ITrack this[int index] { get { return new Track(files.GetFile(index)); } }
+            public ITrack this[int index] { get { return new Track(files.Get("File", "GetFile", index)); } }
         }
 
         private class Track : ITrack
         {
-            private readonly dynamic file;
-            public Track(object file) { this.file = file; }
+            private readonly ComObject file;
+            public Track(ComObject file) { this.file = file; }
 
-            public string Artist { get { return file.Artist; } set { file.Artist = value; } }
-            public string Album { get { return file.Album; } set { file.Album = value; } }
-            public string Name { get { return file.Name; } set { file.Name = value; } }
-            public string Lyrics { get { return file.Lyrics; } set { file.Lyrics = value; } }
-            public int Rating { get { return (int)file.Rating; } set { file.Rating = value; } }
-            public string Filename { get { return file.Filename; } }
-            public string Get(string field, bool formatted) { return file.Get(field, formatted); }
-            public void Set(string field, string value) { file.Set(field, value); }
+            public int Key { get { return file.Number("GetKey"); } }
+            public string Artist { get { return file.Text("Artist"); } set { file.Put("Artist", value); } }
+            public string Album { get { return file.Text("Album"); } set { file.Put("Album", value); } }
+            public string Name { get { return file.Text("Name"); } set { file.Put("Name", value); } }
+            public string Lyrics { get { return file.Text("Lyrics"); } set { file.Put("Lyrics", value); } }
+            public int Rating { get { return file.Number("Rating"); } set { file.Put("Rating", value); } }
+            public string Filename { get { return file.Text("Filename"); } }
+            public string Get(string field, bool formatted) { return file.Text("Get", field, formatted); }
+            public void Set(string field, string value) { file.Call("Set", field, value); }
 
             public double Duration
             {
@@ -150,18 +226,18 @@ namespace LyricsEditor
                 {
                     //In seconds when it isn't formatted, possibly with a decimal comma
                     double seconds;
-                    Match number = Regex.Match(Get("Duration", false) ?? "", @"^\d+([.,]\d+)?$");
+                    Match number = Regex.Match(Get("Duration", false), @"^\d+([.,]\d+)?$");
                     return number.Success && double.TryParse(number.Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) ? seconds : 0;
                 }
             }
 
             public string Describe()
             {
-                string album = string.IsNullOrEmpty(Album) ? "<unknown album>" : Album;
-                return Name + " (" + (string)file.GetFormattedDuration() + ")\n" +
+                string album = Album == "" ? "<unknown album>" : Album;
+                return Name + " (" + file.Text("GetFormattedDuration") + ")\n" +
                     Artist + " - " + album + "\n" +
-                    ((string)file.Filetype ?? "").ToUpper() + " - " + (int)file.Bitrate + " kbps - " + (string)file.GetFormattedFileSize() + "\n" +
-                    (string)file.GetAvailableFilename();
+                    file.Text("Filetype").ToUpper() + " - " + file.Number("Bitrate") + " kbps - " + file.Text("GetFormattedFileSize") + "\n" +
+                    file.Text("GetAvailableFilename");
             }
         }
     }

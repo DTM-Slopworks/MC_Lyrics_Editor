@@ -64,6 +64,19 @@ public class EditorTests
     }
 
     [Fact]
+    public async Task Reads_the_list_of_fields_once_for_each_list()
+    {
+        settings.SaveStatus = true;
+        await editor.Load(-1);
+        TrackEdit edit = editor.Open(0);
+        edit.Lyrics = "New";
+        editor.Save(edit);
+        Assert.Equal(1, library.FieldReads);
+        await editor.Load(-1);
+        Assert.Equal(2, library.FieldReads);
+    }
+
+    [Fact]
     public async Task Says_when_media_center_keeps_the_old_lyrics()
     {
         await editor.Load(-1);
