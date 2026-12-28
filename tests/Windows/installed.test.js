@@ -41,9 +41,12 @@ async function start() {
   const browser = await until('the browser starts', () => chromium.connectOverCDP('http://127.0.0.1:9333'));
   const page = await until('the interface opens', () => browser.contexts().flatMap(context => context.pages()).find(p => p.url().includes('lyrics-editor.example')));
   page.setDefaultTimeout(15000);
+  openPages = () => browser.contexts().flatMap(context => context.pages());
   await page.locator('.row.current').waitFor();
   return { host, browser, page, closed };
 }
+
+let openPages = () => [];
 
 (async () => {
   // Settings left by version 2
@@ -154,12 +157,17 @@ async function start() {
   await Promise.race([closed, pause(20000)]);
   console.log('All passed');
   process.exit(0);
-})().catch(error => {
+})().catch(async error => {
   console.error('FAIL  ' + error.stack);
+  for (const page of openPages()) {
+    const about = page.evaluate(() => JSON.stringify({ visible: document.visibilityState, ready: document.readyState, width: innerWidth, height: innerHeight,
+      message: document.querySelector('#message')?.innerText, html: document.body?.innerHTML.slice(0, 600) }));
+    console.error('Page: ' + page.url(), await Promise.race([about.catch(String), pause(5000).then(() => 'does not answer')]));
+  }
   try { desktopPicture('failure'); } catch { }
   try {
     console.error(execFileSync('powershell', ['-NoProfile', '-Command',
-      "Get-CimInstance Win32_Process -Filter \"Name='NativeHost.exe' or Name='msedgewebview2.exe'\" | ForEach-Object { $_.CommandLine }"], { encoding: 'utf8' }));
+      "Get-CimInstance Win32_Process -Filter \"Name='NativeHost.exe' or Name='msedgewebview2.exe'\" | ForEach-Object { $_.CommandLine.Substring(0, [Math]::Min(300, $_.CommandLine.Length)) }"], { encoding: 'utf8' }));
   } catch { }
   try { console.error(fs.readFileSync(path.join(process.env.LOCALAPPDATA, 'Lyrics Editor', 'log.txt'), 'utf8')); } catch { console.error('There is no log.'); }
   process.exit(1);
