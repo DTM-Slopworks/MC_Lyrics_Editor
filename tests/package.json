@@ -1,0 +1,5 @@
+{
+  "name": "lyrics-editor-tests",
+  "private": true,
+  "devDependencies": { "playwright": "1.63.0", "playwright-core": "1.63.0" }
+}

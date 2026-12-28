@@ -1,0 +1,161 @@
+// Tests the installed plugin inside a native stand-in for Media Center, through Edge's debugging port.
+// Usage: node tests/Windows/installed.test.js <NativeHost.exe> <folder for pictures>
+// It overwrites the current user's Lyrics Editor settings, so use a test PC.
+const { spawn, execFileSync } = require('node:child_process');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { chromium } = require('playwright-core');
+
+const [exe, pictures] = process.argv.slice(2);
+const bits = exe.includes('x86') ? '32' : '64';
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-'));
+const settings = path.join(process.env.APPDATA, 'Lyrics Editor');
+const pause = time => new Promise(resolve => setTimeout(resolve, time));
+const command = word => fs.writeFileSync(path.join(folder, 'command.txt'), word);
+
+async function until(what, check) {
+  let last;
+  for (const end = Date.now() + 20000; Date.now() < end; await pause(100)) {
+    try { if (last = await check()) return last; } catch (error) { last = error; }
+  }
+  throw new Error(`Timed out: ${what} (${last})`);
+}
+const state = () => JSON.parse(fs.readFileSync(path.join(folder, 'state.json'), 'utf8'));
+const skin = (back, text) => fs.writeFileSync(path.join(folder, 'skin.txt'), `ListBackColor=${back}\nListTextColor=${text}\nListSelectedBackColor=2f58b4\nListSelectedTextColor=ffffff\n`);
+
+function desktopPicture(name) {
+  fs.mkdirSync(pictures, { recursive: true });
+  execFileSync('powershell', ['-NoProfile', '-Command', `Add-Type -AssemblyName System.Windows.Forms, System.Drawing;
+    $s = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $b = New-Object Drawing.Bitmap $s.Width, $s.Height;
+    [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save('${path.resolve(pictures, `${name}-${bits}bit.png`)}')`]);
+}
+
+async function start(port) {
+  const host = spawn(exe, { env: { ...process.env, FAKE_MC_FOLDER: folder, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` } });
+  host.stdout.on('data', data => process.stdout.write(`      host: ${data}`));
+  host.stderr.on('data', data => process.stdout.write(`      host: ${data}`));
+  const closed = new Promise(resolve => host.once('exit', resolve));
+  const browser = await until('the browser starts', () => chromium.connectOverCDP(`http://127.0.0.1:${port}`));
+  const page = await until('the interface opens', () => browser.contexts().flatMap(context => context.pages()).find(p => p.url().includes('lyrics-editor.example')));
+  page.setDefaultTimeout(15000);
+  await page.locator('.row.current').waitFor();
+  return { host, browser, page, closed };
+}
+
+(async () => {
+  // Settings left by version 2
+  fs.rmSync(settings, { recursive: true, force: true });
+  fs.mkdirSync(settings, { recursive: true });
+  fs.writeFileSync(path.join(settings, 'search.txt'), 'Example\r\nhttps://example.com/?q=[Artist]\r\nFalse\r\n');
+  execFileSync('reg', ['add', 'HKCU\\Software\\J. River\\Media Jukebox\\Plugins\\Interface\\Lyrics Editor\\Options', '/v', 'INDENTSIZE', '/d', '3', '/f']);
+
+  skin('22222d', '737c8d');
+  let { host, browser, page, closed } = await start(9333);
+  const lyrics = page.locator('#lyrics');
+  const row = name => page.locator('.row', { has: page.getByText(name, { exact: true }) });
+  const openTrack = async name => { await row(name).click(); await page.waitForFunction(name => document.querySelector('[data-field=name]').value === name, name); };
+  const ok = name => console.log('ok    ' + name);
+
+  assert.equal(await page.locator('#count').innerText(), '40 tracks');
+  assert.equal(state().skinning, 0);
+  ok('loads in a native host and lists the tracks');
+
+  await openTrack('Track 1');
+  await lyrics.fill('Party on');
+  await page.getByRole('button', { name: 'Indent +' }).click();
+  await page.waitForFunction(() => document.querySelector('#lyrics').value === '   Party on');
+  ok("version 2's settings are used");
+  await page.locator('#next').click();
+  await until('lyrics are saved', () => state().tracks['Track 1'].Lyrics === '   Party on');
+  ok('saves on moving to the next track');
+
+  await openTrack('Track 2');
+  await page.getByRole('button', { name: 'Spelling' }).click();
+  await page.locator('#spelling button', { hasText: /^excellent$/ }).click();
+  await page.locator('#save').click();
+  await until('the correction is saved', () => state().tracks['Track 2'].Lyrics.startsWith('Be excellent to each other\r\n'));
+  ok("Windows' spelling checker finds and corrects a mistake");
+
+  await openTrack('Track 3');
+  await page.locator('#copyBoth').click();
+  await page.locator('#message', { hasText: 'Copied' }).waitFor();
+  await lyrics.fill('');
+  await page.getByRole('button', { name: 'Paste' }).click();
+  await page.waitForFunction(() => document.querySelector('#lyrics').value.startsWith('Rufus - Track 3'));
+  ok('copies and pastes through the clipboard');
+
+  await page.locator('#preview').click();
+  await until('the track plays alone', () => state().playing.length === 1 && state().state === 2);
+  await page.locator('#return').click();
+  await until('Playing Now is put back', () => state().playing.length === 40 && state().state === 1);
+  ok('previews a track and returns');
+
+  await openTrack('Track 5');
+  await lyrics.fill('Typed, then hidden');
+  await pause(300);
+  command('hide');
+  await until('lyrics are saved on hiding', () => state().tracks['Track 5'].Lyrics === 'Typed, then hidden');
+  command('show');
+  await page.waitForFunction(() => document.querySelector('#save').disabled);
+  ok('saves when Media Center hides it');
+
+  await page.locator('#site').selectOption('Example');
+  await page.locator('#searchSite').click();
+  const site = await until('the site opens', () => browser.contexts().flatMap(context => context.pages()).find(p => p.url().startsWith('https://example.com/')));
+  await site.waitForSelector('h1');
+  assert.equal(await site.evaluate(() => 'webview' in (window.chrome ?? {}) && !!window.chrome.webview?.hostObjects?.sync?.anything), false);
+  await pause(1500);
+  desktopPicture('lyrics-site');
+  await site.evaluate(() => getSelection().selectAllChildren(document.querySelector('h1')));
+  await page.getByRole('button', { name: 'Use selected text' }).click();
+  await page.waitForFunction(() => document.querySelector('#lyrics').value === 'Example Domain');
+  ok('uses text selected on a lyrics site');
+
+  await page.locator('[data-field=artist]').fill('Queen');
+  await page.locator('[data-field=name]').fill('Bohemian Rhapsody');
+  await page.locator('#find').click();
+  await page.locator('.result').first().waitFor({ timeout: 40000 });
+  console.log('      LRCLIB gave ' + await page.locator('.result').count() + ' results');
+  await page.locator('.result').getByRole('button', { name: 'Use these lyrics' }).first().click();
+  await page.waitForFunction(() => document.querySelector('#lyrics').value.length > 200);
+  ok('finds lyrics on LRCLIB');
+  await page.locator('#reload').click();
+  await page.locator('[data-field=artist]').fill('Rufus');
+  await page.locator('[data-field=name]').fill('Track 5');
+
+  await page.setViewportSize({ width: 1000, height: 700 }).catch(() => {});
+  desktopPicture('dark');
+  const background = () => page.evaluate(() => getComputedStyle(document.querySelector('#lyrics')).backgroundColor);
+  assert.equal(await background(), 'rgb(34, 34, 45)');
+  skin('ffffff', '000000');
+  await until('the colors follow the skin', async () => await background() === 'rgb(255, 255, 255)');
+  await pause(500);
+  desktopPicture('light');
+  ok('follows a skin switched while it is open');
+
+  await openTrack('Track 6');
+  await lyrics.fill('Typed, then closed');
+  await pause(300);
+  command('close');
+  assert.equal(await Promise.race([closed, pause(20000).then(() => 'still running')]), 0);
+  assert.equal(state().tracks['Track 6'].Lyrics, 'Typed, then closed');
+  await browser.close().catch(() => {});
+  ok('saves and closes cleanly with Media Center');
+
+  // The stand-in starts afresh, but the settings stay
+  await pause(1500);
+  ({ host, browser, page, closed } = await start(9334));
+  assert.equal(await page.locator('#site').inputValue(), 'Example');
+  ok('remembers its settings after a restart');
+  command('close');
+  await Promise.race([closed, pause(20000)]);
+  console.log('All passed');
+  process.exit(0);
+})().catch(error => {
+  console.error('FAIL  ' + error.stack);
+  try { desktopPicture('failure'); } catch { }
+  try { console.error(fs.readFileSync(path.join(process.env.LOCALAPPDATA, 'Lyrics Editor', 'log.txt'), 'utf8')); } catch { console.error('There is no log.'); }
+  process.exit(1);
+});

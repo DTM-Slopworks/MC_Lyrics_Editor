@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:">
+<title>Lyrics Editor</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="topbar">
+  <select id="playlist" aria-label="Playlist"></select>
+  <button id="refresh" title="Load the playlists and tracks again">Refresh</button>
+  <input id="filter" type="search" placeholder="Filter tracks" aria-label="Filter tracks" spellcheck="false">
+  <select id="show" aria-label="Which tracks to show">
+    <option value="all">All tracks</option>
+    <option value="without">Without lyrics</option>
+    <option value="with">With lyrics</option>
+  </select>
+  <span id="count" role="status"></span>
+  <span id="legend" hidden></span>
+  <span class="grow"></span>
+  <button id="listActions" class="menu" aria-haspopup="menu">Whole list</button>
+  <button id="options">Options</button>
+</header>
+
+<main>
+  <section id="listPane" aria-label="Tracks">
+    <div id="columns"></div>
+    <div id="rows" tabindex="0" role="listbox" aria-label="Tracks"><div id="rowsInner"></div></div>
+  </section>
+  <div class="splitter" id="listSplitter" role="separator" aria-orientation="vertical" aria-label="Track list width"></div>
+
+  <section id="editorPane" aria-label="Lyrics">
+    <div class="tools" id="editTools"></div>
+    <div class="tools" id="lyricTools"></div>
+    <div id="textHolder"></div>
+    <div id="spelling" hidden></div>
+    <footer>
+      <button id="preview" title="Play this track. Playing Now can be put back afterwards.">Preview track</button>
+      <button id="return" title="Go back to what was playing before the preview" disabled>Return to Playing Now</button>
+      <span class="grow"></span>
+      <span class="split"><button id="previous" title="Save and go to the previous track">‹ Previous</button><button id="previousMenu" class="menu" aria-label="More ways to go back" aria-haspopup="menu"></button></span>
+      <span class="split"><button id="next" title="Save and go to the next track">Next ›</button><button id="nextMenu" class="menu" aria-label="More ways to go on" aria-haspopup="menu"></button></span>
+      <span class="grow"></span>
+      <button id="reload" title="Go back to the lyrics saved in Media Center">Reload from file</button>
+      <button id="save" class="primary" title="Ctrl+S">Save</button>
+    </footer>
+  </section>
+
+  <section id="dock" hidden></section>
+
+  <aside id="details" aria-label="Track details">
+    <h2>Track</h2>
+    <div id="fields"></div>
+    <button id="copyBoth" class="wide">Copy artist and name</button>
+    <div class="label" id="ratingLabel">Rating</div>
+    <div id="rating" role="radiogroup" aria-labelledby="ratingLabel"></div>
+    <div id="updatedOn" class="muted"></div>
+    <h2>Find lyrics</h2>
+    <button id="find" class="wide primary" title="Look this track up on LRCLIB">Find lyrics</button>
+    <label class="label" for="site">Lyrics site</label>
+    <select id="site" class="wide"></select>
+    <div class="pair">
+      <button id="searchSite">Search site</button>
+      <button id="addSite">Add a site…</button>
+    </div>
+  </aside>
+</main>
+
+<div id="message" role="status" hidden></div>
+<dialog id="working"><p id="workingLabel"></p><progress id="workingBar"></progress><p id="workingCount" class="muted"></p><div class="buttons"><button id="stop">Stop</button></div></dialog>
+<script type="module" src="main.js"></script>
+</body>
+</html>

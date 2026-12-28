@@ -1,10 +1,13 @@
 ; Installs Lyrics Editor and tells Windows and every installed version of Media Center about it.
-; Build the solution in Release first, then compile this with Inno Setup 6.3 or later.
+; Build src\Plugin in Release first, then compile this with Inno Setup 6.3 or later.
 
 #define AppName "Lyrics Editor"
-#define BuildDir "..\Build Files"
-#define AppVersion GetVersionNumbersString(BuildDir + "\MC_Lyrics_Editor.dll")
-#define PluginDll "MC_Lyrics_Editor.dll"
+#define BuildDir "..\src\Plugin\bin\Release"
+#define PluginDll "LyricsEditor.dll"
+#define AppVersion GetVersionNumbersString(BuildDir + "\" + PluginDll)
+; What versions 2.14 and 2.15 were called
+#define OldPluginDll "MC_Lyrics_Editor.dll"
+#define WebView2Key "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 [Setup]
 AppId={{DA9D8A31-8DFA-4963-B487-E7444CDB8B87}
@@ -25,14 +28,28 @@ FinishedLabel=To see [name], open Media Center and go to Options > Services > In
 FinishedLabelNoIcons=To see [name], open Media Center and go to Options > Services > Interface Plug-ins > Manage Interface Plug-ins, then turn on "Show in MC?" for it. It will appear under Services and Plug-ins.
 
 [Files]
-Source: "{#BuildDir}\MC_Lyrics_Editor.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#BuildDir}\NetSpell.SpellChecker.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#BuildDir}\StarRating.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#BuildDir}\Dictionary\*.dic"; DestDir: "{app}\Dictionary"; Flags: ignoreversion
+Source: "{#BuildDir}\{#PluginDll}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\LyricsEditor.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\Newtonsoft.Json.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\Microsoft.Web.WebView2.Core.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\Microsoft.Web.WebView2.WinForms.dll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\runtimes\win-x64\native\*.dll"; DestDir: "{app}\runtimes\win-x64\native"; Flags: ignoreversion
+Source: "{#BuildDir}\runtimes\win-x86\native\*.dll"; DestDir: "{app}\runtimes\win-x86\native"; Flags: ignoreversion
+Source: "{#BuildDir}\ui\*"; DestDir: "{app}\ui"; Flags: ignoreversion
+
+[InstallDelete]
+; Files that only version 2 used
+Type: files; Name: "{app}\{#OldPluginDll}"
+Type: files; Name: "{app}\NetSpell.SpellChecker.dll"
+Type: files; Name: "{app}\StarRating.dll"
+Type: files; Name: "{app}\Dictionary\en-US.dic"
+Type: dirifempty; Name: "{app}\Dictionary"
+; Pages from an earlier version 3
+Type: files; Name: "{app}\ui\*"
 
 [Code]
 const
-  { Must match the ProgId in MainInterface.cs }
+  { Must match the ProgId in LyricsEditorControl.cs }
   PluginProgId = 'LyricsEditor_MCPlugin.CSLyricsEditor';
   { With the dot and space. The J. River forum shows this as 'JRiver', which is not the real key. }
   JRiverKey = 'Software\J. River';
@@ -48,7 +65,7 @@ begin
 end;
 
 { Registers or unregisters the DLL with .NET, for either 32-bit or 64-bit programs }
-function RunRegAsm(Is64: Boolean; Options: String): Boolean;
+function RunRegAsm(Is64: Boolean; Dll, Options: String): Boolean;
 var
   RegAsm: String;
   ResultCode: Integer;
@@ -58,8 +75,54 @@ begin
   else
     RegAsm := ExpandConstant('{dotnet4032}\RegAsm.exe');
 
-  Result := Exec(RegAsm, '"' + ExpandConstant('{app}\{#PluginDll}') + '" ' + Options, '',
+  Result := Exec(RegAsm, '"' + ExpandConstant('{app}\') + Dll + '" ' + Options, '',
     SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0);
+end;
+
+{ Windows picks the highest version it knows of a plugin, so an earlier one has to be unregistered while its file is still there }
+procedure UnregisterInstalled(Dll: String);
+begin
+  if not FileExists(ExpandConstant('{app}\') + Dll) then
+    Exit;
+  RunRegAsm(False, Dll, '/unregister /silent');
+  if IsWin64 then
+    RunRegAsm(True, Dll, '/unregister /silent');
+end;
+
+function HasWebView2(): Boolean;
+var
+  Version: String;
+begin
+  { See https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution#detect-if-a-webview2-runtime-is-already-installed }
+  Result :=
+    (RegQueryStringValue(HKLM32, '{#WebView2Key}', 'pv', Version) or RegQueryStringValue(HKCU, '{#WebView2Key}', 'pv', Version)) and
+    (Version <> '') and (Version <> '0.0.0.0');
+end;
+
+{ Windows 11 comes with WebView2, and most Windows 10 PCs have it }
+procedure InstallWebView2();
+var
+  ResultCode: Integer;
+begin
+  if HasWebView2() then
+    Exit;
+  try
+    WizardForm.PreparingLabel.Caption := 'Installing Microsoft Edge WebView2...';
+    DownloadTemporaryFile('https://go.microsoft.com/fwlink/p/?LinkId=2124703', 'WebView2Setup.exe', '', nil);
+    Exec(ExpandConstant('{tmp}\WebView2Setup.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  except
+    Log('WebView2: ' + GetExceptionMessage);
+  end;
+  if not HasWebView2() then
+    SuppressibleMsgBox('Microsoft Edge WebView2 could not be installed. {#AppName} will show where to download it.', mbInformation, MB_OK, IDOK);
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  UnregisterInstalled('{#OldPluginDll}');
+  UnregisterInstalled('{#PluginDll}');
+  InstallWebView2();
+  Result := '';
 end;
 
 { Adds names like 'Media Center 36' found under a registry key, ignoring endings such as ' (64-bit)' }
@@ -193,9 +256,9 @@ begin
   if CurStep <> ssPostInstall then
     Exit;
 
-  Registered := RunRegAsm(False, '/codebase /silent');
+  Registered := RunRegAsm(False, '{#PluginDll}', '/codebase /silent');
   if IsWin64 then
-    Registered := RunRegAsm(True, '/codebase /silent') and Registered;
+    Registered := RunRegAsm(True, '{#PluginDll}', '/codebase /silent') and Registered;
   Found := AddToMediaCenters();
 
   if not Registered then
@@ -214,12 +277,12 @@ begin
   if CurUninstallStep <> usUninstall then
     Exit;
 
-  RunRegAsm(False, '/unregister /silent');
+  RunRegAsm(False, '{#PluginDll}', '/unregister /silent');
   RemoveFromMediaCenters(HKLM32);
   RemoveFromOldKey();
   if IsWin64 then
   begin
-    RunRegAsm(True, '/unregister /silent');
+    RunRegAsm(True, '{#PluginDll}', '/unregister /silent');
     RemoveFromMediaCenters(HKLM64);
   end;
 end;
