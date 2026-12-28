@@ -109,7 +109,8 @@ let openPages = () => [];
   await page.locator('#searchSite').click();
   const site = await until('the site opens', () => browser.contexts().flatMap(context => context.pages()).find(p => p.url().startsWith('https://example.com/')));
   await site.waitForSelector('p');
-  assert.equal(await site.evaluate(() => 'webview' in (window.chrome ?? {}) && !!window.chrome.webview?.hostObjects?.sync?.anything), false);
+  // Edge answers "Access is denied" when a site reaches for the plugin
+  assert.equal(await site.evaluate(() => { try { return !!window.chrome?.webview?.hostObjects?.sync?.anything; } catch { return false; } }), false);
   await pause(1500);
   desktopPicture('lyrics-site');
   await site.evaluate(() => getSelection().selectAllChildren(document.querySelector('p')));
@@ -129,7 +130,6 @@ let openPages = () => [];
   await page.locator('[data-field=artist]').fill('Rufus');
   await page.locator('[data-field=name]').fill('Track 5');
 
-  await page.setViewportSize({ width: 1000, height: 700 }).catch(() => {});
   desktopPicture('dark');
   const background = () => page.evaluate(() => getComputedStyle(document.querySelector('#lyrics')).backgroundColor);
   assert.equal(await background(), 'rgb(34, 34, 45)');
