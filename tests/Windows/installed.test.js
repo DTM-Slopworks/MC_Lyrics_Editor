@@ -108,13 +108,13 @@ let openPages = () => [];
   await page.locator('#site').selectOption('Example');
   await page.locator('#searchSite').click();
   const site = await until('the site opens', () => browser.contexts().flatMap(context => context.pages()).find(p => p.url().startsWith('https://example.com/')));
-  await site.waitForSelector('h1');
+  await site.waitForSelector('p');
   assert.equal(await site.evaluate(() => 'webview' in (window.chrome ?? {}) && !!window.chrome.webview?.hostObjects?.sync?.anything), false);
   await pause(1500);
   desktopPicture('lyrics-site');
-  await site.evaluate(() => getSelection().selectAllChildren(document.querySelector('h1')));
+  await site.evaluate(() => getSelection().selectAllChildren(document.querySelector('p')));
   await page.getByRole('button', { name: 'Use selected text' }).click();
-  await page.waitForFunction(() => document.querySelector('#lyrics').value === 'Example Domain');
+  await page.waitForFunction(() => document.querySelector('#lyrics').value.startsWith('This domain is for use'));
   ok('uses text selected on a lyrics site');
 
   await page.locator('[data-field=artist]').fill('Queen');
