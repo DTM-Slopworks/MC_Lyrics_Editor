@@ -28,6 +28,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
             addFromOptions = false;
             addFromLyricsBrowser = false;
             edit = false;
@@ -37,6 +38,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
             this.refToOptions = refToOptions;
             addFromOptions = true;
             addFromLyricsBrowser = false;
@@ -47,6 +49,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
             this.refToOptions = refToOptions;
             this.editIndex = editIndex;
             addFromOptions = false;
@@ -58,6 +61,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
             this.refToLyricsBrowser = refToLyricsBrowser;
             addFromOptions = false;
             addFromLyricsBrowser = true;

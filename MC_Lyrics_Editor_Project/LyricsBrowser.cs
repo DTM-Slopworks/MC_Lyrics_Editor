@@ -41,6 +41,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
             this._searchProviders = _searchProviders;
         }
 

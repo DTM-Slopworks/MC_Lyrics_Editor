@@ -22,6 +22,13 @@ namespace MediaCenter
         public IMJAutomation(object source) { mc = source; }
 
         public void EnableSkinning(int enable) { mc.EnableSkinning(enable); }
+        //A color or size from the current skin, or -1 if the skin or this Media Center doesn't have it
+        public int GetSkinInfo(string item, string attribute)
+        {
+            try { return (int)mc.GetSkinInfo(item, attribute); }
+            catch (Microsoft.CSharp.RuntimeBinder.RuntimeBinderException) { return -1; }
+            catch (System.Runtime.InteropServices.COMException) { return -1; }
+        }
         public IMJFilesAutomation CreateFiles() { return new IMJFilesAutomation(mc.CreateFiles()); }
         public IMJCurPlaylistAutomation GetCurPlaylist() { return new IMJCurPlaylistAutomation(mc.GetCurPlaylist()); }
         public IMJFieldsAutomation GetFields() { return new IMJFieldsAutomation(mc.GetFields()); }
