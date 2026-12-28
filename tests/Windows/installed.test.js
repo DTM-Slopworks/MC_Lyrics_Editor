@@ -1,4 +1,5 @@
-// Tests the installed plugin inside a native stand-in for Media Center, through Edge's debugging port.
+// Tests the installed plugin inside a native stand-in for Media Center, through Edge's debugging port,
+// which build.yml opens with a policy, because Edge ignores the usual environment variable when run as administrator.
 // Usage: node tests/Windows/installed.test.js <NativeHost.exe> <folder for pictures>
 // It overwrites the current user's Lyrics Editor settings, so use a test PC.
 const { spawn, execFileSync } = require('node:child_process');
@@ -32,12 +33,12 @@ function desktopPicture(name) {
     [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save('${path.resolve(pictures, `${name}-${bits}bit.png`)}')`]);
 }
 
-async function start(port) {
-  const host = spawn(exe, { env: { ...process.env, FAKE_MC_FOLDER: folder, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` } });
+async function start() {
+  const host = spawn(exe, { env: { ...process.env, FAKE_MC_FOLDER: folder } });
   host.stdout.on('data', data => process.stdout.write(`      host: ${data}`));
   host.stderr.on('data', data => process.stdout.write(`      host: ${data}`));
   const closed = new Promise(resolve => host.once('exit', resolve));
-  const browser = await until('the browser starts', () => chromium.connectOverCDP(`http://127.0.0.1:${port}`));
+  const browser = await until('the browser starts', () => chromium.connectOverCDP('http://127.0.0.1:9333'));
   const page = await until('the interface opens', () => browser.contexts().flatMap(context => context.pages()).find(p => p.url().includes('lyrics-editor.example')));
   page.setDefaultTimeout(15000);
   await page.locator('.row.current').waitFor();
@@ -52,7 +53,7 @@ async function start(port) {
   execFileSync('reg', ['add', 'HKCU\\Software\\J. River\\Media Jukebox\\Plugins\\Interface\\Lyrics Editor\\Options', '/v', 'INDENTSIZE', '/d', '3', '/f']);
 
   skin('22222d', '737c8d');
-  let { host, browser, page, closed } = await start(9333);
+  let { host, browser, page, closed } = await start();
   const lyrics = page.locator('#lyrics');
   const row = name => page.locator('.row', { has: page.getByText(name, { exact: true }) });
   const openTrack = async name => { await row(name).click(); await page.waitForFunction(name => document.querySelector('[data-field=name]').value === name, name); };
@@ -146,7 +147,7 @@ async function start(port) {
 
   // The stand-in starts afresh, but the settings stay
   await pause(1500);
-  ({ host, browser, page, closed } = await start(9334));
+  ({ host, browser, page, closed } = await start());
   assert.equal(await page.locator('#site').inputValue(), 'Example');
   ok('remembers its settings after a restart');
   command('close');
@@ -156,6 +157,10 @@ async function start(port) {
 })().catch(error => {
   console.error('FAIL  ' + error.stack);
   try { desktopPicture('failure'); } catch { }
+  try {
+    console.error(execFileSync('powershell', ['-NoProfile', '-Command',
+      "Get-CimInstance Win32_Process -Filter \"Name='NativeHost.exe' or Name='msedgewebview2.exe'\" | ForEach-Object { $_.CommandLine }"], { encoding: 'utf8' }));
+  } catch { }
   try { console.error(fs.readFileSync(path.join(process.env.LOCALAPPDATA, 'Lyrics Editor', 'log.txt'), 'utf8')); } catch { console.error('There is no log.'); }
   process.exit(1);
 });

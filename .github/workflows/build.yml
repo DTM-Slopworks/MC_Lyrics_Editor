@@ -112,6 +112,13 @@ jobs:
       - run: npm ci
         working-directory: tests
 
+      - name: Open Edge's debugging port in the stand-in
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key NativeHost.exe '--remote-debugging-port=9333'
+
       - name: Test the installed plugin (64-bit)
         run: node tests/Windows/installed.test.js host/x64/NativeHost.exe screenshots
         timeout-minutes: 4

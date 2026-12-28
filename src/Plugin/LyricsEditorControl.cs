@@ -80,6 +80,7 @@ namespace LyricsEditor
                 await view.EnsureCoreWebView2Async(await GetEnvironment());
 
                 CoreWebView2 core = view.CoreWebView2;
+                Log("Opened version " + typeof(LyricsEditorControl).Assembly.GetName().Version + " with Edge " + core.Environment.BrowserVersionString);
                 core.Settings.AreDevToolsEnabled = false;
                 core.Settings.AreBrowserAcceleratorKeysEnabled = false;
                 core.Settings.IsStatusBarEnabled = false;
