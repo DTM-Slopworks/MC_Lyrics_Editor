@@ -1,0 +1,28 @@
+<MJMS version="3.0">
+	<SKIN Name="Test Skin" Author="Lyrics Editor" About="Made for the test. It is untidy in the ways that real skins are."/>
+	<!------------------------------------------------------------
+		<FRAME><Entry Name="Button" Bitmap="Wrong.png"/></FRAME>
+	------------------------------------------------------------->
+	<FRAME>
+		<Colors Text="F0F0F0" DisabledText="A0A0A0"/> <!--- three dashes -->
+		<Entry Name="DialogBack" BackColor="1E2430"/>
+		<EntryGroup Name="Button">
+			<Entry Bitmap="button.png" NumberImages="4" Margins="3,3,3,3" Scale="1" Scale="1"/>
+		</EntryGroup>
+		<Entry Name="CheckBox" Bitmap="Check.png" NumberImages="8" Scale="2"/>
+		<Entry Name="RadioButton" Bitmap="Check.png" NumberImages="8" Scale="2"/>
+		<Entry Name="Edit">
+			<Colors Text="FFFFFF" Back="303848"/>
+		</Entry>
+	</FRAME>
+	<LIST>
+		<Colors Text="D0D4E0" Back="262C3A" SelectedText="FFFFFF" SelectedBack="FF00FF"/>
+		<Entry Name="Selection" Bitmap="Selection.png" NumberImages="3" Columns="3,?-Flex,3" Rows="3,?-Flex,3" Cells="B2-Tile"/>
+	</LIST>
+	<TREE>
+		<Colors Text="C0C4D0" Back="20242E" SelectedText="FFFFFF" SelectedBack="4060A0"/>
+	</TREE>
+	<SCROLLBAR>
+		<Entry Name="VerticalHandle" Bitmap="Scroll.png" NumberImages="4" Margins="4,8,4,8" Scale="2"/>
+	</SCROLLBAR>
+</MJMS>
