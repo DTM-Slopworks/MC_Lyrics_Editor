@@ -219,6 +219,31 @@ test('options are saved and used', async () => {
   assert.doesNotMatch(await page.locator('#updatedOn').innerText(), /never/);
 });
 
+test("the skin's pictures can be turned off and on", async () => {
+  const pictured = selector => page.locator(selector).first().evaluate(element => getComputedStyle(element).borderImageSource !== 'none');
+  const choose = async label => {
+    await page.locator('#options').click();
+    await page.getByRole('tab', { name: 'Colors and status' }).click();
+    await page.getByLabel(label).check();
+    await button('OK').click();
+    await page.locator('#optionsDialog').waitFor({ state: 'hidden' });
+  };
+  // No skin has the default colors here
+  assert.equal(await pictured('#save'), false);
+  const plain = await page.locator('#options').evaluate(element => element.offsetHeight);
+
+  await open('skin=Phone+Booth');
+  for (const selector of ['#save', '#options', 'input[data-field=name]', '#columns', '.row.current']) assert.ok(await pictured(selector), selector);
+  assert.equal(await pictured('#tools button'), false);
+  assert.equal(await page.locator('#options').evaluate(element => element.offsetHeight), plain);
+  assert.equal(await page.locator('#lyrics').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(34, 34, 45)');
+  await choose("Only the skin's colors");
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#save')).borderImageSource === 'none');
+  assert.equal(await pictured('.row.current'), false);
+  await choose("The skin's own pictures");
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#save')).borderImageSource !== 'none');
+});
+
 test('says so when Media Center refuses a change', async () => {
   await open('tracks=1&locked=1');
   await page.locator('#lyrics').fill('New');

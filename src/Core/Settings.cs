@@ -93,6 +93,8 @@ namespace LyricsEditor
         public string UpdatedLyricsColor { get; set; } = "#64b5f6";
         public bool ShowLegend { get; set; } = true;
         public bool SaveStatus { get; set; }
+        /// <summary>Draw with the skin's own pictures, and not only its colors</summary>
+        public bool SkinPictures { get; set; } = true;
 
         //Fields, filters and the rest
         public List<CustomField> CustomFields { get; set; } = new List<CustomField>();

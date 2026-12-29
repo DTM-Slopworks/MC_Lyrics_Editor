@@ -61,6 +61,9 @@ public class FakeLibrary : ILibrary
         return (rgb & 255) << 16 | (rgb & 0xFF00) | rgb >> 16;
     }
 
+    /// <summary>The colors of both made-up skins in tests/Shared/Skins.</summary>
+    public static Dictionary<string, string> PhoneBooth => new() { ["ListBack"] = "22222D", ["ListText"] = "737C8D", ["ListSelectedBack"] = "2F58B4", ["ListSelectedText"] = "FFFFFF" };
+
     /// <summary>The colors in skins.csv, which came from real skins.</summary>
     public static Dictionary<string, Dictionary<string, string>> LoadSkins(string path)
     {

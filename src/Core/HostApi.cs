@@ -54,6 +54,7 @@ namespace LyricsEditor
         private readonly ILibrary library;
         private readonly IShell shell;
         private readonly SettingsStore store;
+        private readonly SkinFolder skins;
         private readonly Action<string> send;
         private readonly Dictionary<string, Func<JObject, Task<object>>> methods;
 
@@ -62,13 +63,17 @@ namespace LyricsEditor
         public Action<string> Starting { get; set; } = method => { };
         public Action<string, TimeSpan> Finished { get; set; } = (method, time) => { };
 
-        public HostApi(Editor editor, ILibrary library, IShell shell, SettingsStore store, Action<string> send)
+        /// <summary>Called with which skin was found and how, for the log.</summary>
+        public Action<string> SkinFound { get; set; } = text => { };
+
+        public HostApi(Editor editor, ILibrary library, IShell shell, SettingsStore store, Action<string> send, SkinFolder skins = null)
         {
             this.editor = editor;
             this.library = library;
             this.shell = shell;
             this.store = store;
             this.send = send;
+            this.skins = skins;
             Theme = SkinTheme.Read(library);
             editor.Progress = (label, done, total) => SendEvent("progress", new { label, done, total });
 
@@ -78,6 +83,7 @@ namespace LyricsEditor
                 {
                     settings = editor.Settings,
                     theme = Theme,
+                    skin = ReadSkin(),
                     playlists = library.GetPlaylists(),
                     statusField = editor.StatusFieldExists,
                     previewing = library.Previewing,
@@ -130,6 +136,8 @@ namespace LyricsEditor
                     editor.ForgetFields();
                     return Now(editor.StatusFieldExists);
                 },
+                //Null for just the colors
+                ["skin"] = p => Now(ReadSkin()),
                 ["saveSettings"] = p =>
                 {
                     Settings settings = p["settings"].ToObject<Settings>(Serializer).Checked();
@@ -182,11 +190,29 @@ namespace LyricsEditor
         /// <summary>Reads the skin again, and tells the interface if it has changed.</summary>
         public bool RefreshTheme()
         {
-            if (Theme.IsCurrent(library))
+            if (Theme.IsCurrent(library) && (skins == null || !editor.Settings.SkinPictures || skins.IsCurrent))
                 return false;
             Theme = SkinTheme.Read(library);
-            SendEvent("theme", Theme);
+            SendEvent("theme", new { theme = Theme, skin = ReadSkin() });
             return true;
+        }
+
+        private SkinPictures ReadSkin()
+        {
+            if (skins == null || !editor.Settings.SkinPictures)
+                return null;
+            try
+            {
+                SkinPictures pictures = skins.Find(library)?.ReadPictures();
+                SkinFound("Skin: " + skins.Found);
+                return pictures;
+            }
+            catch (Exception e)
+            {
+                //The colors are always there to fall back on
+                SkinFound("The skin's pictures could not be read: " + e);
+                return null;
+            }
         }
 
         /// <summary>Saves what the user was typing, for when the editor is hidden or closed.</summary>

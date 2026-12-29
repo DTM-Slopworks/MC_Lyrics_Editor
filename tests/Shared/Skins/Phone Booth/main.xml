@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<!-- A made-up skin for tests, as untidy as real ones -- with dashes -- in its comments -->
+<MJMS Version="1.0">
+  <LIST Back="22222D" Text="737C8D" SelectedBack="2F58B4" SelectedText="FFFFFF" Text="000000">
+    <Entry Name="HeaderBar" Bitmap="Header.png" Margins="2,2,2,2" TextColor="FFFFFF"/>
+    <Entry Name="Selection" Bitmap="Selection.png" Margins="2,2,2,2"/>
+  </LIST>
+  <FRAME Text="FFFFFF" DisabledText="808080">
+    <Entry Name="DialogBack" BackColor="303040"/>
+    <Entry Name="Button" Bitmap="Button.png" NumberImages="4" Columns="4,?-Flex,4" Rows="3,?-Flex,3" Text="FFFFFF" OverText="FFFFFF" PressedText="FF00FF"/>
+    <Entry Name="Edit" Text="FFFFFF"><Entry Name="Background" Bitmap="Edit.png" Margins="2,2,2,2"/></Entry>
+    <EntryGroup Name="CheckBox">
+      <Entry Name="CheckBox" Bitmap="Missing.png" NumberImages="8"/>
+      <Entry Name="CheckBox" Bitmap="Check.png" NumberImages="8" Scale="2"/>
+    </EntryGroup>
+    <Entry Name="RadioButton" Bitmap="..\Phone Booth\Check.png" NumberImages="8"/>
+  </FRAME>
+  <SCROLLBAR>
+    <Entry Name="VerticalHandle" Bitmap="Handle.png" Margins="2,2,2,2" NumberImages="3"/>
+  </SCROLLBAR>
+</MJMS>

@@ -52,7 +52,9 @@ namespace LyricsEditor
                 library.TurnOffSkinning();
                 SettingsStore store = new SettingsStore(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Lyrics Editor"), ReadOldSetting);
                 LrcLib service = new LrcLib(new HttpClientHandler { SslProtocols = SslProtocols.Tls12 });
-                api = new HostApi(new Editor(library, service, store.Load()), library, this, store, Send);
+                api = new HostApi(new Editor(library, service, store.Load()), library, this, store, Send,
+                    new SkinFolder(Path.Combine(Path.GetDirectoryName(Application.ExecutablePath), "Skins", "Standard View"), ReadSkinSetting));
+                api.SkinFound = Log;
                 api.Starting = method => ComObject.StartCounting();
                 api.Finished = LogTime;
                 ShowThemeColors();
@@ -280,6 +282,24 @@ namespace LyricsEditor
                     if (value != null)
                         return value.ToString();
                 }
+            return null;
+        }
+
+        /// <summary>
+        /// The skin that is on, or null. J. River's developer named this value for Media Center 14:
+        /// https://yabb.jriver.com/interact/index.php/topic,53656.0.html
+        /// </summary>
+        private static string ReadSkinSetting()
+        {
+            string version = System.Text.RegularExpressions.Regex.Match(Application.ExecutablePath, @"Media Center \d+", System.Text.RegularExpressions.RegexOptions.RightToLeft).Value;
+            if (version != "")
+                foreach (string company in new[] { "J. River", "JRiver" })
+                    using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\" + company + @"\" + version + @"\Properties"))
+                    {
+                        string value = key?.GetValue("Standard View Skin") as string;
+                        if (!string.IsNullOrEmpty(value))
+                            return value;
+                    }
             return null;
         }
 
