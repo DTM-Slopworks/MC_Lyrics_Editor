@@ -50,7 +50,7 @@ export async function showOptions({ settings, statusField, page, remember, purge
         group('Words to always write this way', hint('One on each line. Sentence case uses them.'), words, file, make('button', { type: 'button', textContent: 'Import from a text file…', onclick: () => file.click() })),
         group('Header', area('header', 'Header', 2)),
         group('Footer', area('footer', 'Footer', 2)),
-        group('Brackets to remove', check('stripSquare', '[ square ]'), check('stripCurly', '{ curly }'), check('stripRound', '( round )'), hint('The times in synced lyrics are kept.')),
+        group('Brackets to remove', check('stripSquare', '[ square ]'), check('stripCurly', '{ curly }'), check('stripRound', '( round )'), hint('Auto correct removes these. The Brackets button has a menu of its own. The times in synced lyrics are kept.')),
         group('Other',
           row('Instrumental text', make('input', { value: draft.instrumental, oninput: event => { draft.instrumental = event.target.value; } })),
           row('Indent size', make('input', { type: 'number', min: 1, max: 20, value: draft.indentSize, oninput: event => { draft.indentSize = Math.round(event.target.valueAsNumber) || 1; } })),

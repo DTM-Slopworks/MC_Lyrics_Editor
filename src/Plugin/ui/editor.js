@@ -1,13 +1,15 @@
 // The lyrics box, its tools and the spelling check.
 import { $, make, showMenu, say, attempt } from './ui.js';
 import { call } from './host.js';
+import { icon } from './icons.js';
 
 // [name of the tool in TextTools.cs, label]
 const CASES = [['sentenceCase', 'Sentence case'], ['titleCase', 'Title Case'], ['upperCase', 'ALL CAPITALIZED'], ['lowerCase', 'all lowercase']];
 const SPACING = [['removeSpacingKeepStanzas', 'Remove extra spacing, keep stanzas'], ['removeAllSpacing', 'Remove all extra spacing']];
 const ENDS = [['header', 'Insert header'], ['footer', 'Insert footer'], ['headerFooter', 'Insert header and footer']];
+const BRACKETS = [['stripSquare', 'Remove [square] brackets'], ['stripCurly', 'Remove {curly} brackets'], ['stripRound', 'Remove (round) brackets'], ['stripAll', 'Remove all three']];
 const WHOLE_TEXT = new Set(['autoCorrect', 'header', 'footer', 'headerFooter', 'instrumental']);
-const WHOLE_LINES = new Set(['indent', 'outdent', 'removeAllSpacing', 'removeSpacingKeepStanzas', 'stripBrackets']);
+const WHOLE_LINES = new Set(['indent', 'outdent', 'removeAllSpacing', 'removeSpacingKeepStanzas', ...BRACKETS.map(([name]) => name)]);
 
 export class LyricsBox {
   /** @param events { changed(), remember(values), settings(), wholeList(action), alwaysCapitalize(word) } */
@@ -18,53 +20,80 @@ export class LyricsBox {
     this.fixLineBreaks = false;
     this.open('', false);
 
-    const edit = (label, title, action) => make('button', { textContent: label, title, onclick: attempt(action) });
-    this.undoButton = edit('Undo', 'Ctrl+Z', () => this.command('undo'));
-    this.redoButton = edit('Redo', 'Ctrl+Y', () => this.command('redo'));
-    this.cutButton = edit('Cut', 'Ctrl+X', async () => { await this.copy(); this.replaceSelection(''); });
-    this.copyButton = edit('Copy', 'Ctrl+C', () => this.copy());
-    this.wordButton = edit('Always capitalize…', 'Always write the selected words this way in Sentence case', () => this.events.alwaysCapitalize(this.selected.trim()));
-    $('editTools').append(this.undoButton, this.redoButton, this.cutButton, this.copyButton,
-      edit('Paste', 'Ctrl+V', async () => this.replaceSelection(await call('readClipboard') ?? '')),
-      edit('Select all', 'Ctrl+A', () => { this.area.focus(); this.area.select(); }),
-      edit('Clear', 'Clear the selected text, or all of it', () => { if (!this.selected) this.area.select(); this.replaceSelection(''); }),
-      this.wordButton);
-
-    const tool = (name, label, title) => make('button', { textContent: label, title, onclick: attempt(() => this.apply(name)) });
-    this.bracketsButton = tool('stripBrackets', 'Brackets', 'Remove text in brackets. Options sets which kinds.');
-    $('lyricTools').append(
-      tool('autoCorrect', 'Auto correct', 'Run the tools chosen in Options'),
-      this.choice('case', 'Capitals', CASES),
-      this.choice('spacing', 'Spacing', SPACING),
-      this.choice('instrumental', 'Instrumental', () => {
-        const text = this.events.settings().instrumental;
-        return [['instrumental', `Set this track to "${text}"`], ['all', `Set the whole list to "${text}"…`, () => this.events.wholeList('instrumental')]];
-      }),
-      this.choice('ends', 'Header / footer', ENDS),
-      tool('fixQuotes', 'Quotes', 'Turn curly quotes into straight ones'),
-      tool('fixLineBreaks', 'Line breaks', 'Make every line break the kind Windows uses'),
-      this.bracketsButton,
-      tool('removeTimestamps', 'Timestamps', 'Remove the times from synced lyrics'),
-      tool('indent', 'Indent +', 'Indent the selected lines, or all of them'),
-      tool('outdent', 'Indent −', 'Remove one indent from the selected lines, or all of them'),
-      make('button', { textContent: 'Spelling', title: 'Check the spelling', onclick: attempt(() => this.checkSpelling()) }));
+    this.choices = [];
+    const button = (name, label, title, action) => make('button', { className: 'tool', 'aria-label': label, title, onclick: attempt(action) }, icon(name));
+    const tool = (name, label, title) => button(name, label, title, () => this.apply(name));
+    const group = (...buttons) => make('span', { className: 'group' }, ...buttons);
+    this.undoButton = button('undo', 'Undo', 'Undo (Ctrl+Z)', () => this.command('undo'));
+    this.redoButton = button('redo', 'Redo', 'Redo (Ctrl+Y)', () => this.command('redo'));
+    this.cutButton = button('cut', 'Cut', 'Cut (Ctrl+X)', async () => { await this.copy(); this.replaceSelection(''); });
+    this.copyButton = button('copy', 'Copy', 'Copy (Ctrl+C)', () => this.copy());
+    this.wordButton = button('alwaysCapitalize', 'Always capitalize…', 'Always capitalize: write the selected words this way in Sentence case', () => this.events.alwaysCapitalize(this.selected.trim()));
+    $('tools').append(
+      group(this.undoButton, this.redoButton),
+      group(this.cutButton, this.copyButton, button('paste', 'Paste', 'Paste (Ctrl+V)', async () => this.replaceSelection(await call('readClipboard') ?? ''))),
+      group(
+        button('selectAll', 'Select all', 'Select all (Ctrl+A)', () => { this.area.focus(); this.area.select(); }),
+        button('clear', 'Clear', 'Clear the selected text, or all of it', () => { if (!this.selected) this.area.select(); this.replaceSelection(''); }),
+        this.wordButton),
+      group(make('button', { className: 'primary labeled', title: 'Run the tools chosen in Options', onclick: attempt(() => this.apply('autoCorrect')) }, icon('autoCorrect'), 'Auto correct')),
+      group(
+        this.choice('case', 'Capitals', CASES),
+        this.choice('spacing', 'Spacing', SPACING),
+        this.choice('instrumental', 'Instrumental', () => {
+          const text = this.events.settings().instrumental;
+          return [['instrumental', `Set this track to "${text}"`], ['instrumentalAll', `Set the whole list to "${text}"…`, () => this.events.wholeList('instrumental')]];
+        }),
+        this.choice('ends', 'Header / footer', ENDS),
+        this.choice('brackets', 'Brackets', BRACKETS, () => {
+          // Until there is a choice, the kinds set in Options say what to do, unless they are a mix that isn't in the menu
+          const { stripSquare, stripCurly, stripRound } = this.events.settings();
+          const kinds = [stripSquare && 'stripSquare', stripCurly && 'stripCurly', stripRound && 'stripRound'].filter(Boolean);
+          return kinds.length === 3 ? 'stripAll' : kinds.length === 1 ? kinds[0] : undefined;
+        })),
+      group(
+        tool('fixQuotes', 'Quotes', 'Quotes: turn curly quotes into straight ones'),
+        tool('fixLineBreaks', 'Line breaks', 'Line breaks: make every one the kind Windows uses'),
+        tool('removeTimestamps', 'Timestamps', 'Timestamps: remove the times from synced lyrics')),
+      group(
+        tool('outdent', 'Indent −', 'Indent −: remove one indent from the selected lines, or all of them'),
+        tool('indent', 'Indent +', 'Indent +: indent the selected lines, or all of them')),
+      group(button('spelling', 'Spelling', 'Check the spelling', () => this.checkSpelling())));
     document.addEventListener('selectionchange', () => this.updateButtons());
     this.updateButtons();
   }
 
-  /** A button that repeats the last choice made from the menu beside it. Its menu opens if there was none. */
-  choice(key, label, options) {
+  /**
+   * A button that repeats the last choice made from the menu beside it, and shows its icon.
+   * Its menu opens if there was none.
+   * @param options [name, label, action], where the name is also the icon's
+   * @param fallback gives the name to use until there is a choice
+   */
+  choice(key, label, options, fallback = () => undefined) {
     const items = () => typeof options === 'function' ? options() : options;
+    const lastItem = () => {
+      const name = this.last[key] ?? fallback();
+      return items().find(item => item[0] === name);
+    };
     const run = attempt(([name, , action]) => {
       this.last[key] = name;
       this.events.remember({ tools: this.last });
+      show();
       return action ? action() : this.apply(name);
     });
-    const open = () => showMenu(menu, items().map(item => ({ label: item[1], action: () => run(item) })));
-    const menu = make('button', { className: 'menu', 'aria-label': label + ' choices', 'aria-haspopup': 'menu', onclick: open });
-    const lastItem = () => items().find(item => item[0] === this.last[key]);
-    const main = make('button', { textContent: label, onclick: () => { const item = lastItem(); if (item) run(item); else open(); } });
-    main.addEventListener('mouseenter', () => { main.title = lastItem()?.[1] ?? 'Choose what to do'; });
+    const open = () => {
+      const last = lastItem()?.[0];
+      showMenu(menu, items().map(item => ({ label: item[1], icon: item[0], picked: item[0] === last, action: () => run(item) })));
+    };
+    const menu = make('button', { className: 'menu', 'aria-label': label + ' choices', title: label + ' choices', 'aria-haspopup': 'menu', onclick: open });
+    const main = make('button', { 'aria-label': label, onclick: () => { const item = lastItem(); if (item) run(item); else open(); } });
+    let shown;
+    const show = () => {
+      const item = lastItem(), name = (item ?? items()[0])[0];
+      main.title = `${label}: ${item?.[1] ?? 'choose what to do'}`;
+      if (shown !== name) main.replaceChildren(icon(shown = name));
+    };
+    this.choices.push(show);
     return make('span', { className: 'split' }, main, menu);
   }
 
@@ -79,7 +108,7 @@ export class LyricsBox {
     this.unusualLineBreaks = unusualLineBreaks;
     this.fixLineBreaks = false;
     this.closeSpelling();
-    for (const button of document.querySelectorAll('.tools button')) button.disabled = !enabled;
+    for (const button of document.querySelectorAll('#tools button')) button.disabled = !enabled;
     if (this.undoButton) this.updateButtons();
   }
 
@@ -91,8 +120,7 @@ export class LyricsBox {
     this.undoButton.disabled = !enabled || !document.queryCommandEnabled('undo');
     this.redoButton.disabled = !enabled || !document.queryCommandEnabled('redo');
     this.cutButton.disabled = this.copyButton.disabled = this.wordButton.disabled = !selected;
-    const { stripSquare, stripCurly, stripRound } = this.events.settings();
-    this.bracketsButton.disabled = !enabled || !(stripSquare || stripCurly || stripRound);
+    for (const show of this.choices) show();
   }
 
   command(name) {
