@@ -47,10 +47,10 @@ test('edits are saved when moving on, and kept', async () => {
   const first = await current();
   await page.locator('#lyrics').fill('Be excellent');
   await field('Artist').fill('Bill & Ted');
-  await button('Next ›').click();
+  await button('Next').click();
   await page.waitForFunction(() => !document.querySelector('#lyrics').value.startsWith('Be excellent'));
   assert.notEqual(await current(), first);
-  await button('‹ Previous').click();
+  await button('Previous').click();
   await page.waitForFunction(() => document.querySelector('#lyrics').value === 'Be excellent');
   assert.equal(await field('Artist').inputValue(), 'Bill & Ted');
   assert.match(await current(), /Bill & Ted/);
@@ -63,7 +63,7 @@ test('moving without saving drops the edits', async () => {
   await page.locator('#nextMenu').click();
   await menu('Next without saving').click();
   await page.waitForFunction(() => document.querySelector('#lyrics').value !== 'Bogus');
-  await button('‹ Previous').click();
+  await button('Previous').click();
   await page.waitForFunction(text => document.querySelector('#lyrics').value === text, before);
 });
 
@@ -86,7 +86,7 @@ test('tools change the text, and undo takes them back', async () => {
 test('undo does not reach into the track before', async () => {
   await openTrack();
   await page.locator('#lyrics').fill('Changed');
-  await button('Next ›').click();
+  await button('Next').click();
   await page.waitForFunction(() => document.querySelector('#lyrics').value !== 'Changed');
   assert.ok(await button('Undo').isDisabled());
 });
@@ -101,6 +101,26 @@ test('a menu choice is remembered by its button', async () => {
   await page.locator('#lyrics').evaluate(e => e.setSelectionRange(0, 5));
   await button('Capitals').click();
   await page.waitForFunction(() => document.querySelector('#lyrics').value === 'AGAIN you');
+});
+
+test('a button shows the icon of its last choice', async () => {
+  await openTrack();
+  const shown = () => button('Brackets').locator('svg').innerHTML();
+  const square = await shown();
+  await page.locator('#lyrics').fill('[a] {b} (c) d');
+  await button('Brackets choices').click();
+  assert.equal(await page.locator('.menuList .picked').innerText(), 'Remove [square] brackets');
+  await menu('Remove (round) brackets').click();
+  await page.waitForFunction(() => !document.querySelector('#lyrics').value.includes('(c)'));
+  assert.match(await lyrics(), /\[a\] \{b\}/);
+  assert.notEqual(await shown(), square);
+  assert.equal(await button('Brackets').getAttribute('title'), 'Brackets: Remove (round) brackets');
+  const round = await shown();
+  await page.locator('#lyrics').fill('[a] (c) d');
+  await button('Brackets').click();
+  await page.waitForFunction(() => !document.querySelector('#lyrics').value.includes('(c)'));
+  assert.match(await lyrics(), /\[a\]/);
+  assert.notEqual(round, square);
 });
 
 test('indent works on whole lines', async () => {
@@ -187,13 +207,13 @@ test('options are saved and used', async () => {
   assert.ok((await page.locator('#site').innerText()).includes('Mine'));
 
   await page.locator('#lyrics').fill('New words');
-  await button('Next ›').click();
+  await button('Next').click();
   await button('Cancel', page.locator('dialog[open]')).click();
   assert.equal(await lyrics(), 'New words');
-  await button('Next ›').click();
+  await button('Next').click();
   await button('Save', page.locator('dialog[open]')).click();
   await page.waitForFunction(() => document.querySelector('#lyrics').value !== 'New words');
-  await button('‹ Previous').click();
+  await button('Previous').click();
   await page.waitForFunction(() => document.querySelector('#lyrics').value === 'New words');
   assert.equal(await field('Composer').inputValue(), 'Rufus');
   assert.doesNotMatch(await page.locator('#updatedOn').innerText(), /never/);

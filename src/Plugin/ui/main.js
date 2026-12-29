@@ -1,6 +1,7 @@
 // Brings the parts together: which track is open, whether it has changes, and saving it.
 import { $, make, showMenu, ask, say, showProblem, attempt, whileWorking } from './ui.js';
 import { call, on } from './host.js';
+import { icon } from './icons.js';
 import { TrackList, dragging } from './list.js';
 import { LyricsBox } from './editor.js';
 import { Finder } from './finder.js';
@@ -59,7 +60,7 @@ function showFields() {
     input.addEventListener('keydown', event => { if (event.key === 'Enter') attempt(save)(); });
     input.addEventListener('mouseenter', () => { input.title = input.value; });
     Object.assign(input.dataset, row.data);
-    const copy = row.copy ? make('button', { textContent: 'Copy', 'aria-label': 'Copy ' + row.label.toLowerCase(), disabled: !track, onclick: () => copyText(input.value) }) : null;
+    const copy = row.copy ? make('button', { className: 'tool', 'aria-label': 'Copy ' + row.label.toLowerCase(), title: 'Copy the ' + row.label.toLowerCase(), disabled: !track, onclick: () => copyText(input.value) }, icon('copy', 16)) : null;
     return [make('label', { className: 'label', textContent: row.label, for: 'field' + i }), make('div', { className: 'field' }, input, copy)];
   }));
 }
@@ -262,6 +263,8 @@ $('listActions').addEventListener('click', () => showMenu($('listActions'), [
 ]));
 
 // Buttons
+
+for (const id of ['previous', 'next']) $(id).append(icon(id, 16));
 
 $('save').addEventListener('click', attempt(save));
 $('reload').addEventListener('click', attempt(async () => {
