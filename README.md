@@ -144,3 +144,5 @@ The last one serves the interface at `http://localhost:5080/`. To make the setup
 The interface's own tests need Node.js: run `npm ci` and `npx playwright install chromium` in `tests`, build `tests/DevHost`, then run `node --test "ui/*.test.js"`.
 
 Every merge into `main` builds the setup, tests it and publishes it as a release, unless it only changes this README or `docs`. Releases of the same version are numbered 3.1, 3.1.1, 3.1.2 and so on. To start a new version, change `Version` in `Directory.Build.props`, such as to `3.2.0`.
+
+Every push is also scanned for passwords, keys and private words (`tools/checks`). The private words, such as real names or computer names, are in the repository secret `PRIVATE_WORDS`, one per line.
