@@ -4,6 +4,8 @@ on:
   # Includes merges into master. Tags are left out, because their commit has already been built.
   push:
     branches: ['**']
+    # These aren't in the installer, so changing only them doesn't need a build or a release
+    paths-ignore: [README.md, 'docs/**']
   workflow_dispatch:
 
 permissions:

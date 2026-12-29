@@ -6,7 +6,7 @@ A plugin for [JRiver Media Center](https://jriver.com) for finding, cleaning up 
 
 [Install](#install) · [Your first track](#your-first-track) · [Find lyrics](#find-lyrics) · [Clean up lyrics](#clean-up-lyrics) · [Many tracks at once](#work-on-many-tracks-at-once) · [Problems](#if-something-isnt-right) · [For developers](#for-developers)
 
-This is version 3, a rewrite. Version 2 is the [2.15 release](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/releases/tag/v2.15).
+**Where it came from:** I wrote version 2 by hand about 20 years ago. The [2.15 release](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/releases/tag/v2.15) is that version, with a few edits by Claude Code to make it run on modern versions of Windows and Media Center. Version 3, described here, is a complete rewrite by AI.
 
 ## Install
 
@@ -143,4 +143,4 @@ The last one serves the interface at `http://localhost:5080/`. To make the setup
 
 The interface's own tests need Node.js: run `npm ci` and `npx playwright install chromium` in `tests`, build `tests/DevHost`, then run `node --test "ui/*.test.js"`.
 
-Every merge into `master` builds the setup, tests it and publishes it as a release. Releases of the same version are numbered 3.1, 3.1.1, 3.1.2 and so on. To start a new version, change `Version` in `Directory.Build.props`, such as to `3.2.0`.
+Every merge into `master` builds the setup, tests it and publishes it as a release, unless it only changes this README or `docs`. Releases of the same version are numbered 3.1, 3.1.1, 3.1.2 and so on. To start a new version, change `Version` in `Directory.Build.props`, such as to `3.2.0`.
