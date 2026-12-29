@@ -1,7 +1,9 @@
 name: Build installer
 
 on:
+  # Includes merges into master. Tags are left out, because their commit has already been built.
   push:
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
