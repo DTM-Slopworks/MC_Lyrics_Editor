@@ -50,7 +50,8 @@ jobs:
           $file = 'Directory.Build.props'
           $text = Get-Content $file -Raw
           if ($text -notmatch '<Version>(\d+\.\d+)\.0</Version>') { throw "No version like 3.1.0 in $file" }
-          $base = $Matches[1]
+          # Kept, because looking through the tags changes $Matches
+          $current, $base = $Matches[0], $Matches[1]
           $tags = git ls-remote --tags origin "refs/tags/v$base" "refs/tags/v$base.*"
           if ($LASTEXITCODE) { exit 1 }
           $last = $tags | ForEach-Object { if ($_ -match "refs/tags/v$([regex]::Escape($base))(?:\.(\d+))?$") { [int]$Matches[1] } } | Measure-Object -Maximum
@@ -58,7 +59,8 @@ jobs:
           $version = if ($next) { "$base.$next" } else { $base }
           # Test builds of other branches end in the number of their run
           $run = if ($env:GITHUB_REF -eq 'refs/heads/master') { 0 } else { $env:GITHUB_RUN_NUMBER }
-          Set-Content $file $text.Replace($Matches[0], "<Version>$base.$next.$run</Version>") -NoNewline
+          Set-Content $file $text.Replace($current, "<Version>$base.$next.$run</Version>") -NoNewline
+          if (-not (Select-String -Path $file -SimpleMatch "<Version>$base.$next.$run</Version>")) { throw "Version not set in $file" }
           "Building $base.$next.$run"
           "version=$version" >> $env:GITHUB_OUTPUT
 
