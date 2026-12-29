@@ -7,7 +7,7 @@
 [Setup]
 AppId={{0E9A5C1B-6E0D-4F0B-8D0B-3C1D0A7F5E22}
 AppName={#AppName}
-AppVersion=0.1
+AppVersion=0.2
 AppPublisher=DTM Slopworks
 DefaultDirName={autopf}\DTM Slopworks\Plugins\{#AppName}
 DisableDirPage=yes
@@ -66,7 +66,7 @@ begin
     RegWriteDWordValue(RootKey, Key, 'PluginMode', 1) and
     RegWriteStringValue(RootKey, Key, 'ProdID', '{#PluginProgId}') and
     RegWriteStringValue(RootKey, Key, 'Company', 'DTM Slopworks') and
-    RegWriteStringValue(RootKey, Key, 'Version', '0.1') and
+    RegWriteStringValue(RootKey, Key, 'Version', '0.2') and
     RegWriteStringValue(RootKey, Key, 'URL', '') and
     RegWriteStringValue(RootKey, Key, 'Copyright', 'DTM Slopworks');
 end;

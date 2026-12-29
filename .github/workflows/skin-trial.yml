@@ -74,15 +74,26 @@ jobs:
           $results = "$env:LOCALAPPDATA\Lyrics Editor Skin Trial"
           Add-Type -AssemblyName System.Drawing
           foreach ($cpu in 'x64', 'x86') {
-            $skins = "build\$cpu\Skins\Standard View"
+            # A twin has the same colors, so only the setting can tell them apart. The 32-bit run has just the colors.
+            $folder = "build\$cpu\Media Center 35"
+            $skins = "$folder\Skins\Standard View"
             New-Item $skins -ItemType Directory -Force | Out-Null
+            Copy-Item "build\$cpu\PluginTest.exe" $folder
             Copy-Item TestSkin "$skins\Test Skin" -Recurse
+            $setting = 'HKCU:\Software\J. River\Media Center 35\Properties'
+            if ($cpu -eq 'x64') {
+              Copy-Item TestSkin "$skins\Test Twin" -Recurse
+              New-Item $setting -Force | Out-Null
+              Set-ItemProperty $setting 'Standard View Skin' 'Test Twin'
+            }
+            else { Remove-Item 'HKCU:\Software\J. River' -Recurse }
             Remove-Item $results -Recurse -ErrorAction Ignore
-            $code = Invoke-Limited "build\$cpu\PluginTest.exe" ' ' 25
+            $code = Invoke-Limited "$folder\PluginTest.exe" ' ' 25
             if ($code -ne 0) { Get-Content "$results\report.txt" -ErrorAction Ignore; throw "The $cpu test: $code" }
             $report = Get-Content "$results\report.txt" -Raw
             $report
-            if ($report -notmatch 'The skin is Test Skin' -or $report -notmatch 'Done\.') { throw 'The report is incomplete' }
+            if ($report -notmatch ('The skin is Test Skin, from ' + ($cpu -eq 'x64' ? 'the setting' : 'its colors')) -or $report -notmatch 'Done\.') { throw 'The report is incomplete' }
+            if ($cpu -eq 'x64' -and $report -notmatch 'colors same, setting changed') { throw 'Missed the skin switch' }
             New-Item screenshots -ItemType Directory -Force | Out-Null
             Copy-Item "$results\after-switch.png" "screenshots\$cpu.png"
 

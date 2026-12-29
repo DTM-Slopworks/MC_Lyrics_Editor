@@ -8,6 +8,7 @@
 #include <shlobj.h>
 #include <cstdarg>
 #include <cstdio>
+#include <cwctype>
 
 using namespace Gdiplus;
 
@@ -34,7 +35,9 @@ class Panel
     Column native[3];
     std::unique_ptr<Skin> skin;
     std::vector<long> colors;
-    std::wstring report, folder, found;
+    std::wstring report, folder, found, setting;
+    std::wstring history; // Kept when the skin is switched, to show which source noticed and when
+    DWORD opened = GetTickCount();
     int step = 0;
     int hot = 0, held = 0; // The drawn control under the mouse, and the one being pressed
     bool checked = true, tracking = false;
@@ -76,7 +79,41 @@ class Panel
         return result;
     }
 
-    // Media Center may well keep the skin's name somewhere under its own key
+    // Where J. River's developer said the name is, for Media Center 14:
+    // https://yabb.jriver.com/interact/index.php/topic,53656.0.html
+    static std::wstring ReadSetting()
+    {
+        wchar_t program[MAX_PATH] = L"";
+        GetModuleFileNameW(nullptr, program, MAX_PATH);
+        std::wstring path = program;
+        size_t start = path.rfind(L"Media Center ");
+        if (start == std::wstring::npos) return L"";
+        size_t end = start + 13;
+        while (end < path.size() && iswdigit(path[end])) end++;
+        std::wstring product = path.substr(start, end - start);
+        for (const wchar_t* company : { L"J. River", L"JRiver" })
+        {
+            wchar_t value[1024] = L"";
+            DWORD size = sizeof value;
+            std::wstring key = std::wstring(L"Software\\") + company + L"\\" + product + L"\\Properties";
+            if (!RegGetValueW(HKEY_CURRENT_USER, key.c_str(), L"Standard View Skin", RRF_RT_REG_SZ, nullptr, value, &size) && value[0]) return value;
+        }
+        return L"";
+    }
+
+    // The setting could be a name, a folder or a file in the folder
+    static bool Names(const std::wstring& value, const std::wstring& skinName)
+    {
+        for (size_t start = 0; start <= value.size();)
+        {
+            size_t end = min(value.find_first_of(L"\\/", start), value.size());
+            if (_wcsicmp(value.substr(start, end - start).c_str(), skinName.c_str()) == 0) return true;
+            start = end + 1;
+        }
+        return false;
+    }
+
+    // In case it is somewhere else now
     void SearchRegistry(HKEY key, const std::wstring& path, const std::vector<std::wstring>& names, int depth, std::vector<std::wstring>& hits)
     {
         wchar_t name[256];
@@ -113,6 +150,7 @@ class Panel
     void FindSkin()
     {
         colors = ReadColors(mediaCenter);
+        setting = ReadSetting();
         skin.reset();
         wchar_t path[MAX_PATH] = L"";
         GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -158,6 +196,20 @@ class Panel
         std::stable_sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
         for (size_t i = 0; i < candidates.size() && i < 3; i++)
             Write(L"  %ls: color match score %d (8 is best)", candidates[i].skin->name.c_str(), candidates[i].score);
+        Write(L"The setting \"Standard View Skin\" says: %ls", setting.empty() ? L"(not there)" : setting.c_str());
+        std::wstring byColor;
+        for (auto& candidate : candidates)
+            if (candidate.score >= 3 && candidate.score == candidates[0].score) byColor += (byColor.empty() ? L"" : L" or ") + candidate.skin->name;
+        if (byColor.empty()) byColor = L"no match";
+        for (auto& candidate : candidates)
+            if (Names(setting, candidate.skin->name))
+            {
+                skin = std::move(candidate.skin);
+                found = skin->name + L"  (setting: " + setting + L"; colors: " + byColor + L")";
+                Write(L"The skin is %ls, from the setting. By color: %ls", skin->name.c_str(), byColor.c_str());
+                return;
+            }
+
         if (candidates.empty() || candidates[0].score < 3)
         {
             found = L"couldn't tell which skin is on";
@@ -169,8 +221,8 @@ class Panel
         for (size_t i = 0; i < candidates.size() && candidates[i].score == candidates[0].score; i++)
             if (std::find(hits.begin(), hits.end(), candidates[i].skin->name) != hits.end()) { pick = i; break; }
         skin = std::move(candidates[pick].skin);
-        found = L"skin: " + skin->name;
-        Write(L"The skin is %ls", skin->name.c_str());
+        found = skin->name + L"  (setting: " + (setting.empty() ? L"not found" : setting) + L"; colors: " + byColor + L")";
+        Write(L"The skin is %ls, from its colors", skin->name.c_str());
     }
 
     // --- Real Windows controls ---
@@ -341,13 +393,25 @@ class Panel
             SavePicture(L"after-switch.png");
             Write(L"Column 1 at the end:");
             Describe(0);
+            if (!history.empty()) report += L"Skin switches:\r\n" + history;
             Write(L"Done.");
             SaveReport();
             step = 3;
             SetTimer(window, 1, 1000, nullptr);
         }
-        else if (ReadColors(mediaCenter) != colors)
-            Start(); // The skin was switched
+        else
+        {
+            // The skin was switched, if either of these changed
+            bool newColors = ReadColors(mediaCenter) != colors;
+            std::wstring now = ReadSetting();
+            if (!newColors && now == setting) return;
+            wchar_t line[1200];
+            _snwprintf(line, 1199, L"  %lu s after opening: colors %ls, setting %ls (%ls)\r\n", (GetTickCount() - opened) / 1000,
+                newColors ? L"changed" : L"same", now == setting ? L"same" : L"changed", now.c_str());
+            line[1199] = 0;
+            history += line;
+            Start();
+        }
     }
 
     // --- Layout ---
@@ -543,7 +607,7 @@ class Panel
 
         HGDIOBJ oldFont = SelectObject(dc, bold);
         int gap = Px(16);
-        Text(dc, (L"Skin trial, " + found).c_str(), { gap, Px(10), area.right - gap, Px(32) }, PageText());
+        Text(dc, (L"Skin: " + found).c_str(), { gap, Px(10), area.right - gap, Px(32) }, PageText());
         SelectObject(dc, font);
         Text(dc, L"Media Center paints 1 to 3, if it can. The plugin draws 4 itself. Which looks like your skin?", { gap, Px(32), area.right - gap, Px(54) }, PageText());
         for (int i = 0; i < 4; i++)

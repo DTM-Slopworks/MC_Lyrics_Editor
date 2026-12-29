@@ -39,6 +39,11 @@ int wmain()
             return 1;
     }
     Run(3000);
+    // Switches the skin the way Media Center would, if the test uses the setting
+    const wchar_t key[] = L"Software\\J. River\\Media Center 35\\Properties", next[] = L"Test Skin";
+    bool switches = RegGetValueW(HKEY_CURRENT_USER, key, L"Standard View Skin", RRF_RT_REG_SZ, nullptr, nullptr, nullptr) == ERROR_SUCCESS;
+    if (switches) RegSetKeyValueW(HKEY_CURRENT_USER, key, L"Standard View Skin", REG_SZ, next, sizeof next);
+    if (switches) Run(3500);
     // Hidden and shown again, resized, then closed
     ShowWindow(container, SW_HIDE);
     Run(200);
@@ -50,5 +55,5 @@ int wmain()
     AtlAxWinTerm();
     OleUninitialize();
     std::cout << "Asked to skin " << mediaCenter.skinned << " windows, and switched skinning " << mediaCenter.switched << " times" << std::endl;
-    return mediaCenter.skinned == 20 && mediaCenter.switched == 1 ? 0 : 1;
+    return mediaCenter.skinned == (switches ? 40 : 20) && mediaCenter.switched == (switches ? 2 : 1) ? 0 : 1;
 }
