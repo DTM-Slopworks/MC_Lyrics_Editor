@@ -6,7 +6,6 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using System.Web;
-using mshtml;
 using DTM.Utilities.SearchProvider;
 
 namespace MC_Lyrics_Editor
@@ -42,6 +41,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
             this._searchProviders = _searchProviders;
         }
 
@@ -57,12 +57,12 @@ namespace MC_Lyrics_Editor
 
         private void btnUseThese_Click(object sender, EventArgs e)
         {            
-            IHTMLDocument2 HtmlDoc = (IHTMLDocument2)brwsrLyrics.Document.DomDocument;
-            IHTMLSelectionObject selection = HtmlDoc.selection;
-            IHTMLTxtRange range = (IHTMLTxtRange)selection.createRange();
+            //Late bound so that building doesn't need the Internet Explorer interop library
+            dynamic htmlDoc = brwsrLyrics.Document.DomDocument;
+            string selectedText = htmlDoc.selection.createRange().text;
 
-            if (range.text != "")
-                refToMainInterface.NewLyrics = range.text;
+            if (!string.IsNullOrEmpty(selectedText))
+                refToMainInterface.NewLyrics = selectedText;
             this.Close();
         }
 
@@ -153,8 +153,7 @@ namespace MC_Lyrics_Editor
             searchString = searchString.Replace("[Name]", nameSearch);
             searchString = searchString.Replace("[Album]", albumSearch);
 
-            if (!searchString.StartsWith(@"http://"))
-                searchString = searchString.Insert(0, @"http://");
+            searchString = SearchProvider.AddUrlPrefix(searchString);
 
             brwsrLyrics.Url = new Uri(searchString);
         }

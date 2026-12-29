@@ -28,6 +28,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
             addFromOptions = false;
             addFromLyricsBrowser = false;
             edit = false;
@@ -37,6 +38,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
             this.refToOptions = refToOptions;
             addFromOptions = true;
             addFromLyricsBrowser = false;
@@ -47,6 +49,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
             this.refToOptions = refToOptions;
             this.editIndex = editIndex;
             addFromOptions = false;
@@ -58,6 +61,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
             this.refToLyricsBrowser = refToLyricsBrowser;
             addFromOptions = false;
             addFromLyricsBrowser = true;
@@ -84,24 +88,8 @@ namespace MC_Lyrics_Editor
 
             if (txtName.Text != "" && txtURL.Text != "")
             {
-                string url = txtURL.Text;
-
-                Regex http = new Regex(@"http://", RegexOptions.IgnoreCase);
-                url = http.Replace(url, @"http://");
-
-                if (!url.StartsWith(@"http://"))
-                    url = url.Insert(0, @"http://");
-
-                newSearchProvider = new SearchProvider(txtName.Text, txtURL.Text);
-				newSearchProvider.LeaveSpaces = rdoLeaveSpaces.Checked;
-				newSearchProvider.CustomSpaces = rdoLeaveSpaces.Checked;
-				newSearchProvider.StripSpaces = rdoStripSpaces.Checked;
-
-				if (newSearchProvider.CustomSpaces)
-				{
-					newSearchProvider.WordSep = txtWordSep.Text;
-					newSearchProvider.FieldSep = txtFieldSep.Text;
-				}
+                newSearchProvider = new SearchProvider(txtName.Text, SearchProvider.AddUrlPrefix(txtURL.Text));
+                newSearchProvider.StripSpaces = chkRemoveSpaces.Checked;
 
                 if (!edit)
                 {
@@ -196,38 +184,14 @@ namespace MC_Lyrics_Editor
         private void btnAlbum_KeyPress(object sender, KeyPressEventArgs e)
         {
             if (e.KeyChar == (char)Keys.Tab)
-                rdoLeaveSpaces.Focus();
+                chkRemoveSpaces.Focus();
         }
 
-		private void rdoLeaveSpaces_KeyPress(object sender, KeyPressEventArgs e)
-		{
-			if (e.KeyChar == (char)Keys.Tab)
-				rdoCustomSpaces.Focus();
-		}
-
-		private void rdoCustomSpaces_KeyPress(object sender, KeyPressEventArgs e)
-		{
-			if (e.KeyChar == (char)Keys.Tab)
-				txtWordSep.Focus();
-		}
-
-		private void txtWordSep_KeyPress(object sender, KeyPressEventArgs e)
-		{
-			if (e.KeyChar == (char)Keys.Tab)
-				txtFieldSep.Focus();
-		}
-
-		private void txtFieldSep_KeyPress(object sender, KeyPressEventArgs e)
-		{
-			if (e.KeyChar == (char)Keys.Tab)
-				rdoStripSpaces.Focus();
-		}
-
-		private void rdoStripSpaces_KeyPress(object sender, KeyPressEventArgs e)
-		{
-			if (e.KeyChar == (char)Keys.Tab)
-				btnOK.Focus();
-		}
+        private void chkRemoveSpaces_KeyPress(object sender, KeyPressEventArgs e)
+        {
+            if (e.KeyChar == (char)Keys.Tab)
+                btnOK.Focus();
+        }
 
         private void btnOK_KeyPress(object sender, KeyPressEventArgs e)
         {
@@ -251,13 +215,7 @@ namespace MC_Lyrics_Editor
                 btnArtist.Location = new Point(54, 304);
                 btnName.Location = new Point(135, 304);
                 btnAlbum.Location = new Point(216, 304);
-				rdoLeaveSpaces.Location = new Point(54, 351);
-				rdoCustomSpaces.Location = new Point(54, 374);
-				lblWordSep.Location = new Point(69, 400);
-				txtWordSep.Location = new Point(181, 397);
-				lblFieldSep.Location = new Point(69, 426);
-				txtFieldSep.Location = new Point(181, 423);
-				rdoStripSpaces.Location = new Point(54, 449);
+                chkRemoveSpaces.Location = new Point(54, 334);
                 btnOK.Location = new Point(316, 359);
                 btnCancel.Location = new Point(397, 359);
                 pnlHelp.Visible = true;
@@ -270,13 +228,7 @@ namespace MC_Lyrics_Editor
                 btnArtist.Location = new Point(54, 131);
                 btnName.Location = new Point(135, 131);
                 btnAlbum.Location = new Point(216, 131);
-                rdoLeaveSpaces.Location = new Point(54, 178);
-				rdoCustomSpaces.Location = new Point(54, 201);
-				lblWordSep.Location = new Point(69, 227);
-				txtWordSep.Location = new Point(181, 224);
-				lblFieldSep.Location = new Point(69, 253);
-				txtFieldSep.Location = new Point(181, 250);
-				rdoStripSpaces.Location = new Point(54, 276);
+                chkRemoveSpaces.Location = new Point(54, 161);
                 btnOK.Location = new Point(316, 192);
                 btnCancel.Location = new Point(397, 192);
                 pnlHelp.Visible = false;

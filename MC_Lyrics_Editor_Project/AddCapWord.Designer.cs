@@ -51,7 +51,7 @@ namespace MC_Lyrics_Editor
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(205, 13);
             this.label1.TabIndex = 1;
-            this.label1.Text = "Captialize this word exactly as it is below...";
+            this.label1.Text = "Capitalize this word exactly as it is below...";
             // 
             // txtCappedWord
             // 

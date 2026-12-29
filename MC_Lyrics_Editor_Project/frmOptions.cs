@@ -141,6 +141,9 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            foreach (Label sample in new Label[] { lblHasLyrics, lblNoLyrics, lblLyricsUpdated })
+                sample.Tag = SkinnedWindows.ColorSample;
+            refToMainInterface.SkinWindow(this);
         }
 
         private void frmOptions_Load(object sender, EventArgs e)
@@ -176,7 +179,7 @@ namespace MC_Lyrics_Editor
             ShowOptions();
             SetOptionsButtons();
 
-            if (_dictionaryFolder != null)
+            if (_dictionaryFolder != null && Directory.Exists(_dictionaryFolder))
             {
                 dictionaryDir = new DirectoryInfo(_dictionaryFolder);
                 dictionaryFiles = dictionaryDir.GetFiles("*.dic");

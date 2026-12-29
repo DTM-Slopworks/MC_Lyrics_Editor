@@ -59,7 +59,7 @@ namespace MC_Lyrics_Editor
             this.txtInstrumental = new System.Windows.Forms.TextBox();
             this.lblSetIndentationSize = new System.Windows.Forms.Label();
             this.udIndent = new System.Windows.Forms.NumericUpDown();
-            this.cboChooseDictionary = new System.Windows.Forms.ComboBox();
+            this.cboChooseDictionary = new SkinComboBox();
             this.lblChooseDictionary = new System.Windows.Forms.Label();
             this.btnOk = new System.Windows.Forms.Button();
             this.btnCancel = new System.Windows.Forms.Button();
@@ -127,16 +127,16 @@ namespace MC_Lyrics_Editor
             this.lblReadOnly = new System.Windows.Forms.Label();
             this.lblCustom5 = new System.Windows.Forms.Label();
             this.lblCustom6 = new System.Windows.Forms.Label();
-            this.cboCustom6 = new System.Windows.Forms.ComboBox();
-            this.cboCustom5 = new System.Windows.Forms.ComboBox();
+            this.cboCustom6 = new SkinComboBox();
+            this.cboCustom5 = new SkinComboBox();
             this.lblCustom4 = new System.Windows.Forms.Label();
             this.lblCustom3 = new System.Windows.Forms.Label();
             this.lblCustom2 = new System.Windows.Forms.Label();
             this.lblCustom1 = new System.Windows.Forms.Label();
-            this.cboCustom4 = new System.Windows.Forms.ComboBox();
-            this.cboCustom3 = new System.Windows.Forms.ComboBox();
-            this.cboCustom2 = new System.Windows.Forms.ComboBox();
-            this.cboCustom1 = new System.Windows.Forms.ComboBox();
+            this.cboCustom4 = new SkinComboBox();
+            this.cboCustom3 = new SkinComboBox();
+            this.cboCustom2 = new SkinComboBox();
+            this.cboCustom1 = new SkinComboBox();
             this.grpSearchProviders = new System.Windows.Forms.GroupBox();
             this.label2 = new System.Windows.Forms.Label();
             this.label1 = new System.Windows.Forms.Label();
@@ -391,7 +391,7 @@ namespace MC_Lyrics_Editor
             // lblSetFooter
             // 
             this.lblSetFooter.AutoSize = true;
-            this.lblSetFooter.Location = new System.Drawing.Point(6, 79);
+            this.lblSetFooter.Location = new System.Drawing.Point(6, 76);
             this.lblSetFooter.Name = "lblSetFooter";
             this.lblSetFooter.Size = new System.Drawing.Size(56, 13);
             this.lblSetFooter.TabIndex = 1;
@@ -400,7 +400,7 @@ namespace MC_Lyrics_Editor
             // lblSetHeader
             // 
             this.lblSetHeader.AutoSize = true;
-            this.lblSetHeader.Location = new System.Drawing.Point(6, 20);
+            this.lblSetHeader.Location = new System.Drawing.Point(6, 17);
             this.lblSetHeader.Name = "lblSetHeader";
             this.lblSetHeader.Size = new System.Drawing.Size(61, 13);
             this.lblSetHeader.TabIndex = 0;
@@ -872,7 +872,7 @@ namespace MC_Lyrics_Editor
             // 
             // pnlOptions
             // 
-            this.pnlOptions.BorderStyle = System.Windows.Forms.BorderStyle.Fixed3D;
+            this.pnlOptions.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.pnlOptions.Controls.Add(this.tlsOptions);
             this.pnlOptions.Location = new System.Drawing.Point(12, 12);
             this.pnlOptions.Name = "pnlOptions";
@@ -1550,7 +1550,7 @@ namespace MC_Lyrics_Editor
         private System.Windows.Forms.TextBox txtHeader;
         private System.Windows.Forms.Label lblSetFooter;
         private System.Windows.Forms.Label lblSetHeader;
-        private System.Windows.Forms.ComboBox cboChooseDictionary;
+        private SkinComboBox cboChooseDictionary;
         private System.Windows.Forms.Label lblChooseDictionary;
         private System.Windows.Forms.Button btnOk;
         private System.Windows.Forms.Button btnCancel;
@@ -1592,16 +1592,16 @@ namespace MC_Lyrics_Editor
         private System.Windows.Forms.GroupBox grpCustomFields;
         private System.Windows.Forms.Label lblCustom5;
         private System.Windows.Forms.Label lblCustom6;
-        private System.Windows.Forms.ComboBox cboCustom6;
-        private System.Windows.Forms.ComboBox cboCustom5;
+        private SkinComboBox cboCustom6;
+        private SkinComboBox cboCustom5;
         private System.Windows.Forms.Label lblCustom4;
         private System.Windows.Forms.Label lblCustom3;
         private System.Windows.Forms.Label lblCustom2;
         private System.Windows.Forms.Label lblCustom1;
-        private System.Windows.Forms.ComboBox cboCustom4;
-        private System.Windows.Forms.ComboBox cboCustom3;
-        private System.Windows.Forms.ComboBox cboCustom2;
-        private System.Windows.Forms.ComboBox cboCustom1;
+        private SkinComboBox cboCustom4;
+        private SkinComboBox cboCustom3;
+        private SkinComboBox cboCustom2;
+        private SkinComboBox cboCustom1;
         private System.Windows.Forms.GroupBox grpFiltering;
         private System.Windows.Forms.CheckBox chkFilterVideo;
         private System.Windows.Forms.CheckBox chkFilterImages;

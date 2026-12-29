@@ -18,6 +18,7 @@ namespace MC_Lyrics_Editor
         {
             InitializeComponent();
             this.refToMainInterface = refToMainInterface;
+            refToMainInterface.SkinWindow(this);
         }
 
         private void AddCapWord_Load(object sender, EventArgs e)

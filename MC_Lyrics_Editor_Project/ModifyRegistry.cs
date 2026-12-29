@@ -25,6 +25,7 @@ namespace Utility.ModifyRegistry
 	/// </summary>
 	public class ModifyRegistry
 	{
+		private static bool writeErrorShown = false;
 		private bool showError = false;
 		/// <summary>
 		/// A property to show or hide error messages 
@@ -47,10 +48,10 @@ namespace Utility.ModifyRegistry
 			set	{ subKey = value; }
 		}
 
-		private RegistryKey baseRegistryKey = Registry.LocalMachine;
+		private RegistryKey baseRegistryKey = Registry.CurrentUser;
 		/// <summary>
 		/// A property to set the BaseRegistryKey value.
-		/// (default = Registry.LocalMachine)
+		/// (default = Registry.CurrentUser)
 		/// </summary>
 		public RegistryKey BaseRegistryKey
 		{
@@ -68,31 +69,39 @@ namespace Utility.ModifyRegistry
 		/// </summary>
 		public string Read(string KeyName)
 		{
-			// Opening the registry key
-			RegistryKey rk = baseRegistryKey ;
-			// Open a subKey as read-only
-			RegistryKey sk1 = rk.OpenSubKey(subKey);
-			// If the RegistrySubKey doesn't exist -> (null)
-			if ( sk1 == null )
+			string value = ReadFrom(baseRegistryKey, KeyName);
+
+			// Versions up to 2.14 kept their settings in HKEY_LOCAL_MACHINE.
+			// Use those until the user saves new ones.
+			if (value == null)
+				value = ReadFromLocalMachine(RegistryView.Registry64, KeyName);
+			if (value == null)
+				value = ReadFromLocalMachine(RegistryView.Registry32, KeyName);
+
+			return value;
+		}
+
+		private string ReadFromLocalMachine(RegistryView view, string KeyName)
+		{
+			using (RegistryKey rk = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view))
+				return ReadFrom(rk, KeyName);
+		}
+
+		private string ReadFrom(RegistryKey rk, string KeyName)
+		{
+			try
 			{
+				// null is returned if the key or the value doesn't exist
+				using (RegistryKey sk1 = rk.OpenSubKey(subKey))
+					return sk1 == null ? null : (string)sk1.GetValue(KeyName.ToUpper());
+			}
+			catch (Exception e)
+			{
+				// AAAAAAAAAAARGH, an error!
+				ShowErrorMessage(e, "Reading registry " + KeyName.ToUpper());
 				return null;
 			}
-			else
-			{
-				try 
-				{
-					// If the RegistryKey exists I get its value
-					// or null is returned.
-					return (string)sk1.GetValue(KeyName.ToUpper());
-				}
-				catch (Exception e)
-				{
-					// AAAAAAAAAAARGH, an error!
-					ShowErrorMessage(e, "Reading registry " + KeyName.ToUpper());
-					return null;
-				}
-			}
-		}	
+		}
 
 		/* **************************************************************************
 		 * **************************************************************************/
@@ -120,7 +129,13 @@ namespace Utility.ModifyRegistry
 			catch (Exception e)
 			{
 				// AAAAAAAAAAARGH, an error!
-				ShowErrorMessage(e, "Writing registry " + KeyName.ToUpper());
+				// Say so once, rather than for every setting
+				if (!writeErrorShown)
+				{
+					writeErrorShown = true;
+					MessageBox.Show("Your Lyrics Editor settings could not be saved.\n\nError: " + e.Message,
+						"Lyrics Editor Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+				}
 				return false;
 			}
 		}
