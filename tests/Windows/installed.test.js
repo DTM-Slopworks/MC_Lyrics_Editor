@@ -144,7 +144,7 @@ let openPages = () => [];
   await page.locator('[data-field=name]').fill('Track 5');
 
   desktopPicture('dark');
-  const button = () => page.evaluate(() => getComputedStyle(document.querySelector('#save')).borderImageSource);
+  const button = () => page.evaluate(() => getComputedStyle(document.querySelector('#options')).borderImageSource);
   const first = await button();
   assert.match(first, /^url/);
   skinSetting('Phone Booth Twin');
