@@ -89,9 +89,15 @@
 
     <!-- What RegAsm /codebase writes, for 64-bit and for 32-bit programs.
          The custom actions add the entries for the installed Media Centers to these two components. -->
-    <ComponentGroup Id="Registration" Directory="INSTALLFOLDER">
+    <ComponentGroup Id="Registration">
       <?foreach BITS in 64;32 ?>
-      <Component Id="Registration$(BITS)" Guid="0E5B7B0C-51C5-4F0B-9C1B-5B0E4C2A6E$(BITS)" Bitness="always$(BITS)">
+      <!-- A 32-bit component can't be in a 64-bit folder, even without files -->
+      <?if $(BITS) = 64 ?>
+      <?define Folder = INSTALLFOLDER ?>
+      <?else?>
+      <?define Folder = ProgramFilesFolder ?>
+      <?endif?>
+      <Component Id="Registration$(BITS)" Guid="0E5B7B0C-51C5-4F0B-9C1B-5B0E4C2A6E$(BITS)" Bitness="always$(BITS)" Directory="$(Folder)">
         <?if $(BITS) = 64 ?>
         <RegistryKey Root="HKLM" Key="$(OwnKey)">
           <RegistryValue Name="InstallFolder" Value="[INSTALLFOLDER]" />
@@ -124,11 +130,12 @@
             <RegistryValue Name="Class" Value="LyricsEditor.LyricsEditorControl" />
             <RegistryValue Name="Assembly" Value="LyricsEditor, Version=$(AssemblyVersion), Culture=neutral, PublicKeyToken=$(PublicKeyToken)" />
             <RegistryValue Name="RuntimeVersion" Value="v4.0.30319" />
-            <RegistryValue Name="CodeBase" Value="file:///[#PluginDll]" />
+            <RegistryValue Name="CodeBase" Value="file:///[INSTALLFOLDER]LyricsEditor.dll" />
           </RegistryKey>
           <?endforeach?>
         </RegistryKey>
       </Component>
+      <?undef Folder ?>
       <?endforeach?>
     </ComponentGroup>
 
