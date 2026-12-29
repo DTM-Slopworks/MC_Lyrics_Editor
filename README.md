@@ -5,7 +5,7 @@ A plugin for [JRiver Media Center](https://jriver.com) with tools for editing th
 ## Install
 
 1. Close Media Center.
-2. Run `LyricsEditorSetup.exe`. To get it, open the latest successful run of **Build installer** on the repository's Actions tab and download `LyricsEditorSetup`.
+2. Run `LyricsEditorSetup.exe`. Every merge into `master` builds it. To get it, open the latest of the [successful builds of `master`](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/actions/workflows/build.yml?query=branch%3Amaster+is%3Asuccess), download `LyricsEditorSetup` and unzip it. GitHub keeps each build for 90 days.
 3. Open Media Center and go to **Options > Services > Interface Plug-ins > Manage Interface Plug-ins**. Select **Lyrics Editor** and turn on **Show in MC?**. Media Center can leave new plugins hidden until you do this.
 4. Open **Lyrics Editor** under **Services & Plug-ins**.
 
