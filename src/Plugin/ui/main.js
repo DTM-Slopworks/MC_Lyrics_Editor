@@ -14,6 +14,7 @@ let dirty = false;
 let loads = 0;
 let findTimer;
 let theme;
+let undoable = null;  // the last change to the whole list, until the list is loaded again: { name, count, hideMessage }
 
 const remember = values => { Object.assign(settings.interface, values); call('remember', { values }).catch(showProblem); };
 
@@ -179,6 +180,9 @@ function showPlaylists() {
 /** Loads the chosen playlist. @param keep whether to open the same track again */
 async function load({ keep = false } = {}) {
   const number = ++loads, before = keep ? track?.id : undefined;
+  // The plugin forgets how to undo it too
+  undoable?.hideMessage();
+  undoable = null;
   const rows = await whileWorking('Loading tracks', false, () => call('load', { playlist: +$('playlist').value }));
   if (!rows || number !== loads) return;
   list.setRows(rows);
@@ -217,12 +221,14 @@ for (const [id, event] of [['filter', 'input'], ['show', 'change']])
 // The whole list
 
 const ACTIONS = {
-  autoCorrect: ['Correct the lyrics of', 'Correct'],
-  instrumental: ['Replace the lyrics of', 'Replace'],
-  clear: ['Clear the lyrics of', 'Clear'],
+  autoCorrect: ['Correct the lyrics of', 'Correct', 'Auto correct all'],
+  instrumental: ['Replace the lyrics of', 'Replace', 'Set all'],
+  clear: ['Clear the lyrics of', 'Clear', 'Clear all lyrics'],
   purgeStatus: ['Remove the update date from', 'Remove'],
-  findMissing: ['Look up lyrics for', 'Look up']
+  findMissing: ['Look up lyrics for', 'Look up', 'Find missing lyrics']
 };
+
+const trackCount = count => count === 1 ? '1 track' : `${count.toLocaleString()} tracks`;
 
 async function wholeList(action) {
   if (!await leaveTrack()) return;
@@ -230,17 +236,32 @@ async function wholeList(action) {
   if (action === 'findMissing') tracks = tracks.filter(id => !list.all.get(id).hasLyrics);
   if (!tracks.length) return say(action === 'findMissing' ? 'Every track here already has lyrics.' : 'There are no tracks here.');
 
-  const [question, button] = ACTIONS[action];
+  const [question, button, name] = ACTIONS[action];
   const extra = {
     instrumental: ` with "${settings.instrumental}"`,
     findMissing: ' that has none?\n\nEach one\'s artist, name, album and length are sent to lrclib.net. Lyrics are saved only when the recording matches'
   }[action] ?? '';
-  const many = tracks.length === 1 ? '1 track' : `${tracks.length.toLocaleString()} tracks`;
+  const many = trackCount(tracks.length);
   const text = action === 'findMissing' ? `${question} ${many}${tracks.length === 1 ? extra : extra.replace('has', 'have')}.` : `${question} ${many}${extra}?`;
   if (await ask(text, button, 'Cancel') !== 0) return;
 
   const result = await whileWorking(button, true, () => action === 'findMissing' ? call('findMissing', { tracks }) : call('batch', { action, tracks }));
+  // An action that changed nothing leaves the one before it to be undone
+  if (action === 'purgeStatus') undoable = null;
+  else if (result.changed) undoable = { name, count: result.changed, hideMessage: () => {} };
   await afterBatch(result, action !== 'purgeStatus' && result.changed > 0);
+}
+
+async function undoAll() {
+  if (!await leaveTrack()) return;
+  undoable = null;
+  await afterBatch(await whileWorking('Putting lyrics back', false, () => call('undoBatch')), false);
+}
+
+/** The menu can be used long after the change, when it's easy to forget what it was, so it asks. */
+async function askToUndoAll() {
+  const text = `Undo "${undoable.name}" for ${trackCount(undoable.count)}?\n\nTracks whose lyrics were changed again since then are left as they are.`;
+  if (await ask(text, 'Undo all', 'Cancel') === 0) await undoAll();
 }
 
 async function afterBatch(result, canUndo) {
@@ -249,20 +270,19 @@ async function afterBatch(result, canUndo) {
   const parts = [`${result.changed.toLocaleString()} changed`, `${result.unchanged.toLocaleString()} left as they were`];
   if (result.failed) parts.push(`${result.failed.toLocaleString()} failed`);
   const text = (result.cancelled ? 'Stopped. ' : '') + parts.join(', ') + '.' + (result.problem ? ' ' + result.problem : '');
-  say(text, {
+  const hideMessage = say(text, {
     problem: result.failed > 0,
-    button: canUndo ? { label: 'Undo all', action: attempt(async () => {
-      if (!await leaveTrack()) return;
-      await afterBatch(await whileWorking('Putting lyrics back', false, () => call('undoBatch')), false);
-    }) } : undefined
+    button: canUndo ? { label: 'Undo all', action: attempt(undoAll) } : undefined
   });
+  if (canUndo && undoable) undoable.hideMessage = hideMessage;
 }
 
 $('listActions').addEventListener('click', () => showMenu($('listActions'), [
   { label: 'Auto correct all…', action: attempt(() => wholeList('autoCorrect')) },
   { label: 'Find missing lyrics…', action: attempt(() => wholeList('findMissing')) },
   { label: `Set all to "${settings.instrumental}"…`, action: attempt(() => wholeList('instrumental')) },
-  { label: 'Clear all lyrics…', action: attempt(() => wholeList('clear')) }
+  { label: 'Clear all lyrics…', action: attempt(() => wholeList('clear')) },
+  { label: undoable ? `Undo all (${trackCount(undoable.count)})…` : 'Undo all…', disabled: !undoable, action: attempt(askToUndoAll) }
 ]));
 
 // Buttons
