@@ -3,6 +3,7 @@ import { $, make, showMenu, ask, say, showProblem, attempt, whileWorking } from 
 import { call, on } from './host.js';
 import { icon } from './icons.js';
 import { TrackList, dragging } from './list.js';
+import { applySkin } from './skin.js';
 import { LyricsBox } from './editor.js';
 import { Finder } from './finder.js';
 import { showOptions, editSite, askForWord } from './options.js';
@@ -12,6 +13,7 @@ let track = null;      // the open track, as Media Center has it
 let dirty = false;
 let loads = 0;
 let findTimer;
+let theme;
 
 const remember = values => { Object.assign(settings.interface, values); call('remember', { values }).catch(showProblem); };
 
@@ -20,12 +22,13 @@ let box, finder;
 
 // Theme
 
-function applyTheme(theme) {
+function applyTheme(colors) {
+  theme = colors;
   for (const [name, value] of Object.entries(theme))
     if (name !== 'dark') document.documentElement.style.setProperty('--' + name, value);
   document.documentElement.style.colorScheme = theme.dark ? 'dark' : 'light';
 }
-on('theme', applyTheme);
+on('theme', ({ theme, skin }) => { applyTheme(theme); applySkin(skin, theme).catch(showProblem); });
 
 // The open track
 
@@ -314,6 +317,7 @@ $('options').addEventListener('click', attempt(async () => {
   const reload = ['hideImages', 'hideVideo', 'hideUpdated', 'saveStatus'].some(key => settings[key] !== before[key]);
   await save();
   applySettings();
+  if (settings.skinPictures !== before.skinPictures) await applySkin(await call('skin'), theme).catch(showProblem);
   if (reload) await load({ keep: true });
   else if (track) {
     // Custom fields may have changed, so read the track again, keeping what is being typed
@@ -367,6 +371,7 @@ attempt(async () => {
   ({ settings, statusField, playlists } = start);
   settings.interface ??= {};
   applyTheme(start.theme);
+  await applySkin(start.skin, start.theme).catch(showProblem);
 
   box = new LyricsBox({ changed, remember, settings: () => settings, wholeList, alwaysCapitalize });
   box.last = settings.interface.tools ?? {};

@@ -28,13 +28,15 @@ Run the setup again after upgrading to a new major version of Media Center, beca
 
 | Folder | What it is |
 | --- | --- |
-| `src/Core` | Text tools, settings, saving, lyrics lookup and skin colors. Runs anywhere. |
+| `src/Core` | Text tools, settings, saving, lyrics lookup, and the skin's colors and pictures. Runs anywhere. |
 | `src/Plugin` | What Media Center loads: a .NET Framework 4.8 control that hosts the interface and talks to Media Center and Windows. |
 | `src/Plugin/ui` | The interface, in plain HTML, CSS and JavaScript. There is no build step. |
 | `tests/DevHost` | Runs the interface in an ordinary browser with a make-believe library, on any system. |
 | `tests/Windows` | A native stand-in for Media Center that loads the installed plugin. |
 
 The interface asks for things by name, and `HostApi.cs` lists everything it can ask for.
+
+Media Center gives plugins its skin's colors, but not the pictures. `SkinFiles.cs` reads those from the skin's folder, and `skin.js` draws with them. Options has a switch, under Colors and status, to use only the colors. To see a skin in DevHost, set `SKINS` to a copy of Media Center's `Skins\Standard View` folder and open the page with `?skin=` and its name.
 
 ## Build and test
 
