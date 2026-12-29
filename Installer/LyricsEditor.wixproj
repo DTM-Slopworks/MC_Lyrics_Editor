@@ -1,0 +1,27 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <!-- Builds the MSI. LyricsEditor.iss builds the exe from the same files.
+       WiX 5 is the last version that comes without an agreement to accept. It needs Windows. -->
+  <PropertyGroup>
+    <OutputName>LyricsEditorSetup</OutputName>
+    <OutputPath>Output\</OutputPath>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <DebugType>none</DebugType>
+    <!-- Warns that a build can replace another of the same version, which is what test builds need -->
+    <SuppressIces>ICE61</SuppressIces>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <ProjectReference Include="../src/Plugin/Plugin.csproj" />
+    <ProjectReference Include="Actions/Actions.csproj" />
+  </ItemGroup>
+
+  <!-- What Windows has to know about the plugin's assembly to create its class -->
+  <Target Name="ReadAssembly" BeforeTargets="CoreCompile" DependsOnTargets="ResolveReferences">
+    <GetAssemblyIdentity AssemblyFiles="../src/Plugin/bin/$(Configuration)/LyricsEditor.dll">
+      <Output TaskParameter="Assemblies" ItemName="PluginAssembly" />
+    </GetAssemblyIdentity>
+    <PropertyGroup>
+      <DefineConstants>$(DefineConstants);AssemblyVersion=%(PluginAssembly.Version);PublicKeyToken=%(PluginAssembly.PublicKeyToken)</DefineConstants>
+    </PropertyGroup>
+  </Target>
+</Project>

@@ -1,5 +1,6 @@
 ; Installs Lyrics Editor and tells Windows and every installed version of Media Center about it.
 ; Build src\Plugin in Release first, then compile this with Inno Setup 6.3 or later.
+; The MSI, LyricsEditor.wxs, does the same. Each of them replaces what the other installed.
 
 #define AppName "Lyrics Editor"
 #define BuildDir "..\src\Plugin\bin\Release"
@@ -89,6 +90,23 @@ begin
     RunRegAsm(True, Dll, '/unregister /silent');
 end;
 
+{ Two setups can't own the same files, so this one takes the place of the MSI. Media Center's entries stay. }
+function RemoveMsi(): Boolean;
+var
+  Product: String;
+  ResultCode: Integer;
+begin
+  Result := True;
+  { LyricsEditor.wxs writes this }
+  if not IsWin64 or not RegQueryStringValue(HKLM64, 'Software\DTM Slopworks\{#AppName}', 'MsiProduct', Product) then
+    Exit;
+  Result := Exec(ExpandConstant('{sys}\msiexec.exe'), '/x ' + Product + ' /qn /norestart KEEPPLUGIN=1', '',
+    SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Log('Removing the MSI: ' + IntToStr(ResultCode));
+  { 3010 is a success that needs a restart, and 1605 means that it was not installed after all }
+  Result := Result and ((ResultCode = 0) or (ResultCode = 3010) or (ResultCode = 1605));
+end;
+
 function HasWebView2(): Boolean;
 var
   Version: String;
@@ -119,6 +137,11 @@ end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
+  if not RemoveMsi() then
+  begin
+    Result := 'The {#AppName} that was installed from an MSI could not be removed. Uninstall it in Windows Settings, then run this setup again.';
+    Exit;
+  end;
   UnregisterInstalled('{#OldPluginDll}');
   UnregisterInstalled('{#PluginDll}');
   InstallWebView2();
