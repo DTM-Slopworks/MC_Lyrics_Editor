@@ -1,5 +1,6 @@
 // Usage: dotnet run --project tests/DevHost [port]
 // Then open http://localhost:5080/?tracks=60&skin=Black%20And%20Blue%20Too
+// To see the skin's pictures, set SKINS to Media Center's folder "Skins\Standard View"
 using System.Net;
 using System.Net.WebSockets;
 using System.Runtime.CompilerServices;
@@ -54,7 +55,9 @@ static async Task Serve(HttpListenerContext context)
     using WebSocket socket = (await context.AcceptWebSocketAsync(null)).WebSocket;
     Channel<string> outgoing = Channel.CreateUnbounded<string>();
 
-    FakeLibrary library = new() { Skin = FakeLibrary.LoadSkins(Path.Combine(SourceFolder(), "../Core.Tests/skins.csv")).GetValueOrDefault(query["skin"] ?? "Black And Blue Too", new()) };
+    var colors = FakeLibrary.LoadSkins(Path.Combine(SourceFolder(), "../Core.Tests/skins.csv"));
+    colors["Phone Booth"] = FakeLibrary.PhoneBooth;
+    FakeLibrary library = new() { Skin = colors.GetValueOrDefault(query["skin"] ?? "Black And Blue Too", new()) };
     string[] artists = ["Wyld Stallyns", "Rufus & the Phone Booths", "San Dimas High", "\u305d\u3088\u98a8"];
     library.PlayingNow = new(Enumerable.Range(1, int.Parse(query["tracks"] ?? "60")).Select(i => new FakeTrack
     {
@@ -67,7 +70,8 @@ static async Task Serve(HttpListenerContext context)
     shell.Browsed = (command, p) => { if (command == "open") outgoing.Writer.TryWrite(new JObject { ["event"] = "browser", ["data"] = new JObject { ["address"] = p["address"], ["canGoBack"] = false, ["canGoForward"] = false } }.ToString()); };
 
     SettingsStore store = new(Directory.CreateTempSubdirectory().FullName, _ => null);
-    HostApi api = new(new Editor(library, new DevService(), store.Load()) { ServiceDelay = TimeSpan.FromMilliseconds(5) }, library, shell, store, m => outgoing.Writer.TryWrite(m));
+    HostApi api = new(new Editor(library, new DevService(), store.Load()) { ServiceDelay = TimeSpan.FromMilliseconds(5) }, library, shell, store, m => outgoing.Writer.TryWrite(m),
+        query["pictures"] == "no" ? null : new SkinFolder(Environment.GetEnvironmentVariable("SKINS") ?? Path.Combine(SourceFolder(), "../Shared/Skins"), () => query["setting"]));
     _ = Task.Run(async () => { await foreach (string m in outgoing.Reader.ReadAllAsync()) await socket.SendAsync(Encoding.UTF8.GetBytes(m), WebSocketMessageType.Text, true, default); });
 
     byte[] buffer = new byte[1 << 22];

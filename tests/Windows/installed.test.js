@@ -9,8 +9,13 @@ const os = require('node:os');
 const path = require('node:path');
 const { chromium } = require('playwright-core');
 
-const [exe, pictures] = process.argv.slice(2);
-const bits = exe.includes('x86') ? '32' : '64';
+const [built, pictures] = process.argv.slice(2);
+const bits = built.includes('x86') ? '32' : '64';
+// The plugin finds Media Center's version in its path
+const program = path.join(path.dirname(built), 'Media Center 35');
+const exe = path.join(program, 'NativeHost.exe');
+fs.mkdirSync(program, { recursive: true });
+fs.copyFileSync(built, exe);
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'mc-'));
 const settings = path.join(process.env.APPDATA, 'Lyrics Editor');
 const pause = time => new Promise(resolve => setTimeout(resolve, time));
@@ -55,6 +60,11 @@ let openPages = () => [];
   fs.writeFileSync(path.join(settings, 'search.txt'), 'Example\r\nhttps://example.com/?q=[Artist]\r\nFalse\r\n');
   execFileSync('reg', ['add', 'HKCU\\Software\\J. River\\Media Jukebox\\Plugins\\Interface\\Lyrics Editor\\Options', '/v', 'INDENTSIZE', '/d', '3', '/f']);
 
+  // Two skins with the same colors, which only the setting tells apart
+  const skins = path.join(program, 'Skins', 'Standard View');
+  fs.cpSync(path.join(__dirname, '../Shared/Skins'), skins, { recursive: true });
+  const skinSetting = name => execFileSync('reg', ['add', 'HKCU\\Software\\J. River\\Media Center 35\\Properties', '/v', 'Standard View Skin', '/d', name, '/f']);
+  skinSetting('Phone Booth');
   skin('22222d', '737c8d');
   let { host, browser, page, closed } = await start({ FAKE_MC_PLAYING: '1' });
   const lyrics = page.locator('#lyrics');
@@ -134,10 +144,17 @@ let openPages = () => [];
   await page.locator('[data-field=name]').fill('Track 5');
 
   desktopPicture('dark');
+  const button = () => page.evaluate(() => getComputedStyle(document.querySelector('#options')).borderImageSource);
+  const first = await button();
+  assert.match(first, /^url/);
+  skinSetting('Phone Booth Twin');
+  await until('the pictures follow the setting', async () => (await button()).startsWith('url') && await button() !== first);
+  ok("draws with the skin's pictures, and tells apart skins with the same colors");
   const background = () => page.evaluate(() => getComputedStyle(document.querySelector('#lyrics')).backgroundColor);
   assert.equal(await background(), 'rgb(34, 34, 45)');
   skin('ffffff', '000000');
   await until('the colors follow the skin', async () => await background() === 'rgb(255, 255, 255)');
+  await until('a skin without pictures leaves the colors', async () => await button() === 'none');
   await pause(500);
   desktopPicture('light');
   ok('follows a skin switched while it is open');

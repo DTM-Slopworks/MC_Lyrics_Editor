@@ -5,9 +5,9 @@ using System.Linq;
 namespace LyricsEditor
 {
     /// <summary>
-    /// The colors the interface uses, worked out from Media Center's current skin. Media Center gives
-    /// plugins a skin's colors but not its pictures, and skins leave some colors out, so anything
-    /// that couldn't be read is replaced.
+    /// The colors the interface uses, worked out from Media Center's current skin. Skins
+    /// leave some colors out, so anything that couldn't be read is replaced. Media Center doesn't
+    /// give plugins a skin's pictures, so SkinFiles reads those from its folder.
     /// </summary>
     public class SkinTheme
     {
