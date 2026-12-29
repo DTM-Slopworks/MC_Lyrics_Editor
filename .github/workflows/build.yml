@@ -1,7 +1,7 @@
 name: Build installer
 
 on:
-  # Includes merges into master. Tags are left out, because their commit has already been built.
+  # Includes merges into main. Tags are left out, because their commit has already been built.
   push:
     branches: ['**']
   workflow_dispatch:
@@ -9,9 +9,9 @@ on:
 permissions:
   contents: read
 
-# Builds of master wait for each other, so that two of them can't pick the same version
+# Builds of main wait for each other, so that two of them can't pick the same version
 concurrency:
-  group: ${{ github.ref == 'refs/heads/master' && 'master' || github.run_id }}
+  group: ${{ github.ref == 'refs/heads/main' && 'main' || github.run_id }}
 
 jobs:
   # Everything that doesn't need Windows
@@ -58,7 +58,7 @@ jobs:
           $next = if ($last.Count) { $last.Maximum + 1 } else { 0 }
           $version = if ($next) { "$base.$next" } else { $base }
           # Test builds of other branches end in the number of their run
-          $run = if ($env:GITHUB_REF -eq 'refs/heads/master') { 0 } else { $env:GITHUB_RUN_NUMBER }
+          $run = if ($env:GITHUB_REF -eq 'refs/heads/main') { 0 } else { $env:GITHUB_RUN_NUMBER }
           Set-Content $file $text.Replace($current, "<Version>$base.$next.$run</Version>") -NoNewline
           if (-not (Select-String -Path $file -SimpleMatch "<Version>$base.$next.$run</Version>")) { throw "Version not set in $file" }
           "Building $base.$next.$run"
@@ -168,7 +168,7 @@ jobs:
           path: screenshots
 
   release:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/main'
     needs: [test, build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
