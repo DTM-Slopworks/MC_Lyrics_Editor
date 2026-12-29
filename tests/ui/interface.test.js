@@ -166,6 +166,52 @@ test('the whole list can be changed and put back', async () => {
   assert.ok(await page.locator('.dot.has').count() > 0);
 });
 
+test('a change to the whole list can still be undone after its message is gone', async () => {
+  const undoItem = async () => { await page.locator('#listActions').click(); return menu('Undo all'); };
+  assert.ok(await (await undoItem()).isDisabled());
+  await page.keyboard.press('Escape');
+  const had = await page.locator('.dot.has').count();
+
+  const clear = async () => {
+    await page.locator('#listActions').click();
+    await menu('Clear all lyrics').click();
+    await button('Clear', page.locator('dialog[open]')).click();
+  };
+  await clear();
+  await message('40 changed');
+  await button('Close').click();
+  // Clearing again changes nothing, so the first time can still be undone
+  await clear();
+  await message('0 changed, 60 left as they were.');
+  await (await undoItem()).click();
+  assert.match(await page.locator('dialog[open]').innerText(), /Undo "Clear all lyrics" for 40 tracks\?/);
+  await button('Undo all', page.locator('dialog[open]')).click();
+  await message('40 changed');
+  assert.equal(await page.locator('.dot.has').count(), had);
+  assert.ok(await (await undoItem()).isDisabled());
+  await page.keyboard.press('Escape');
+
+  // Loading the list again is what ends it, for the message too
+  await clear();
+  await button('Undo all').waitFor();
+  await button('Refresh').click();
+  await page.locator('#message').waitFor({ state: 'hidden' });
+  assert.ok(await (await undoItem()).isDisabled());
+});
+
+test('the message with Undo all stays for a minute', async () => {
+  await page.clock.install();
+  await open();
+  await page.locator('#listActions').click();
+  await menu('Clear all lyrics').click();
+  await button('Clear', page.locator('dialog[open]')).click();
+  await button('Undo all').waitFor();
+  await page.clock.runFor(50000);
+  assert.ok(await button('Undo all').isVisible());
+  await page.clock.runFor(15000);
+  assert.ok(await page.locator('#message').isHidden());
+});
+
 test('finding missing lyrics fills in the gaps', async () => {
   await page.locator('#show').selectOption('without');
   assert.match(await page.locator('#count').innerText(), /20 of 60/);

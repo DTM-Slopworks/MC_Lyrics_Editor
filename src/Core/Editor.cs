@@ -293,21 +293,21 @@ namespace LyricsEditor
 
             BatchResult result = new BatchResult();
             bool status = TrackStatus;
-            lastBatch = new List<Undo>();
+            List<Undo> batch = new List<Undo>();
             result.Cancelled = !await ForEach(label, ids, id =>
             {
                 Try(result, () =>
                 {
                     ITrack track = Track(id);
                     string before = track.Lyrics ?? "";
-                    ChangeInBatch(result, id, track, before, change(before), status);
+                    ChangeInBatch(result, id, track, before, change(before), status, batch);
                 });
                 return true;
             });
             return result;
         }
 
-        private void ChangeInBatch(BatchResult result, int id, ITrack track, string before, string after, bool status)
+        private void ChangeInBatch(BatchResult result, int id, ITrack track, string before, string after, bool status, List<Undo> batch)
         {
             if (before == after)
             {
@@ -319,7 +319,9 @@ namespace LyricsEditor
             if (Same(track.Lyrics, after))
             {
                 result.Changed++;
-                lastBatch.Add(undo);
+                batch.Add(undo);
+                //Not sooner, so that an action that changes nothing leaves the one before it to be undone
+                lastBatch = batch;
             }
             else
                 result.Failed++;
@@ -385,7 +387,7 @@ namespace LyricsEditor
             bool status = TrackStatus;
             int done = 0, errorsInARow = 0;
             cancelled = false;
-            lastBatch = new List<Undo>();
+            List<Undo> batch = new List<Undo>();
 
             foreach (int id in ids)
             {
@@ -408,7 +410,7 @@ namespace LyricsEditor
                     string lyrics = found == null ? "" : LyricsFrom(found);
                     if (!string.IsNullOrEmpty(track.Lyrics))
                         lyrics = track.Lyrics;
-                    ChangeInBatch(result, id, track, track.Lyrics ?? "", lyrics, status);
+                    ChangeInBatch(result, id, track, track.Lyrics ?? "", lyrics, status, batch);
                 }
                 catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException)
                 {

@@ -38,7 +38,9 @@ function desktopPicture(name) {
     [Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size); $b.Save('${path.resolve(pictures, `${name}-${bits}bit.png`)}')`]);
 }
 
+let started;
 async function start(environment = {}) {
+  started = Date.now();
   const host = spawn(exe, { env: { ...process.env, FAKE_MC_FOLDER: folder, ...environment } });
   host.stdout.on('data', data => process.stdout.write(`      host: ${data}`));
   host.stderr.on('data', data => process.stdout.write(`      host: ${data}`));
@@ -106,7 +108,9 @@ let openPages = () => [];
   await page.locator('#preview').click();
   await until('another track plays', () => state().playing.length === 41 && state().position === 40 && state().playing[40] === 'Track 7');
   await page.locator('#return').click();
-  await until('the interrupted track goes on where it was', () => state().playing.length === 40 && state().position === 3 && state().state === 2 && state().time >= 42 && state().time < 60);
+  // The stand-in starts 42 seconds into the track and plays on, however long the browser takes to start
+  const latest = () => 43 + (Date.now() - started) / 1000;
+  await until('the interrupted track goes on where it was', () => state().playing.length === 40 && state().position === 3 && state().state === 2 && state().time >= 42 && state().time <= latest());
   ok('previews tracks, and returns to the place in the track that was playing');
 
   await openTrack('Track 5');
@@ -196,6 +200,7 @@ let openPages = () => [];
       message: document.querySelector('#message')?.innerText, html: document.body?.innerHTML.slice(0, 600) }));
     console.error('Page: ' + page.url(), await Promise.race([about.catch(String), pause(5000).then(() => 'does not answer')]));
   }
+  try { const { playing, position, state: playback, time } = state(); console.error('Media Center:', { files: playing.length, position, state: playback, time }); } catch { }
   try { desktopPicture('failure'); } catch { }
   try {
     console.error(execFileSync('powershell', ['-NoProfile', '-Command',

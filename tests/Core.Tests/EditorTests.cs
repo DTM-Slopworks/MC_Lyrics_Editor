@@ -142,6 +142,17 @@ public class EditorTests
     }
 
     [Fact]
+    public async Task A_batch_that_changes_nothing_leaves_the_one_before_it_to_be_undone()
+    {
+        await editor.Load(-1);
+        string before = One.Lyrics;
+        await editor.Batch("clear", [0, 1]);
+        Assert.Equal(0, (await editor.Batch("clear", [0, 1])).Changed);
+        Assert.Equal(1, (await editor.UndoBatch()).Changed);
+        Assert.Equal(before, One.Lyrics);
+    }
+
+    [Fact]
     public async Task Batch_goes_on_after_a_failure()
     {
         await editor.Load(-1);
