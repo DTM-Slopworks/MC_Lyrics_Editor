@@ -14,23 +14,42 @@ concurrency:
   group: ${{ github.ref == 'refs/heads/master' && 'master' || github.run_id }}
 
 jobs:
+  # Everything that doesn't need Windows
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test tests/Core.Tests
+      - run: dotnet build tests/DevHost
+      - run: npm ci && npx playwright install --with-deps chromium-headless-shell
+        working-directory: tests
+      - run: node --test --test-reporter=spec "ui/*.test.js"
+        working-directory: tests
+
   build:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
 
-      # The first release of 2.15 is 2.15, and later ones are 2.15.1, 2.15.2 and so on, until AssemblyInfo.cs says 2.16.
-      # Only the file version changes, because Windows registers the plugin again for each new assembly version.
+      # The first release of 3.1 is 3.1, and later ones are 3.1.1, 3.1.2 and so on, until Directory.Build.props says 3.2.
+      # Windows Installer compares these three numbers, so a test build gets the next one to be able to update a release.
       - name: Pick the version
         id: version
         shell: pwsh
         run: |
-          $file = 'MC_Lyrics_Editor_Project\Properties\AssemblyInfo.cs'
+          $file = 'Directory.Build.props'
           $text = Get-Content $file -Raw
-          if ($text -notmatch '(?m)^\[assembly: AssemblyVersion \( "(\d+\.\d+)\.') { throw "No version in $file" }
+          if ($text -notmatch '<Version>(\d+\.\d+)\.0</Version>') { throw "No version like 3.1.0 in $file" }
           $base = $Matches[1]
           $tags = git ls-remote --tags origin "refs/tags/v$base" "refs/tags/v$base.*"
           if ($LASTEXITCODE) { exit 1 }
@@ -39,82 +58,106 @@ jobs:
           $version = if ($next) { "$base.$next" } else { $base }
           # Test builds of other branches end in the number of their run
           $run = if ($env:GITHUB_REF -eq 'refs/heads/master') { 0 } else { $env:GITHUB_RUN_NUMBER }
-          $new = $text -replace '(?m)^(\[assembly: AssemblyFileVersion \( ")[^"]*', "`${1}$base.$next.$run"
-          if ($new -eq $text -and $text -notmatch [regex]::Escape("AssemblyFileVersion ( `"$base.$next.$run`"")) { throw "File version not set in $file" }
-          Set-Content $file $new -NoNewline
+          Set-Content $file $text.Replace($Matches[0], "<Version>$base.$next.$run</Version>") -NoNewline
           "Building $base.$next.$run"
           "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Build the plugin
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $msbuild = & $vswhere -latest -products * -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
-          & $msbuild MC_Lyrics_Editor.sln /m /p:Configuration=Release '/p:Platform=Any CPU' /v:minimal
-          exit $LASTEXITCODE
+        run: dotnet build src/Plugin -c Release
 
       - name: Build the installer
-        shell: pwsh
-        run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
-          & $iscc Installer\LyricsEditor.iss
-          exit $LASTEXITCODE
+        run: dotnet build Installer -c Release
 
-      - name: Install it next to a stand-in Media Center
-        shell: pwsh
-        run: |
-          # 36 is found by its own key, and 35 only by its entry in Windows' list of installed apps
-          $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
-          $machine.CreateSubKey('Software\J. River\Media Center 36').SetValue('Installed', 'yes')
-          $machine.CreateSubKey('Software\Microsoft\Windows\CurrentVersion\Uninstall\Media Center 35 (64-bit)') | Out-Null
-          # An old Media Center, with settings saved by Lyrics Editor 2.14
-          $old = 'Software\J. River\Media Jukebox\Plugins\Interface\Lyrics Editor'
-          [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32').CreateSubKey("$old\Options").SetValue('KEEP', 'yes')
-          $setup = Start-Process Installer\Output\LyricsEditorSetup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log' -Wait -PassThru
-          Get-Content setup.log | Select-Object -Last 25
-          if ($setup.ExitCode) { exit 1 }
-          foreach ($view in 'Registry64', 'Registry32') {
-            foreach ($version in 35, 36) {
-              $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view).OpenSubKey("Software\J. River\Media Center $version\Plugins\Interface\Lyrics Editor")
-              if (-not $key -or $key.GetValue('ProdID') -ne 'LyricsEditor_MCPlugin.CSLyricsEditor') { throw "Not registered with Media Center $version in $view" }
-            }
-          }
-          $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32').OpenSubKey($old)
-          if ($key.GetValue('ProdID') -ne 'LyricsEditor_MCPlugin.CSLyricsEditor') { throw 'Not registered with old Media Centers' }
-
-      - name: Test the installed plugin (64-bit)
-        shell: cmd
-        run: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tests\Test-Installed.ps1
-        timeout-minutes: 3
-
-      - name: Test the installed plugin (32-bit)
-        if: always()
-        shell: cmd
-        run: C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tests\Test-Installed.ps1
-        timeout-minutes: 3
-
-      - name: Uninstall leaves nothing behind
-        shell: pwsh
-        run: |
-          $uninstaller = Get-Item "$env:ProgramFiles\DTM Slopworks\Plugins\Lyrics Editor\unins000.exe"
-          Start-Process $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
-          foreach ($view in 'Registry64', 'Registry32') {
-            $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view)
-            foreach ($version in 35, 36) {
-              if ($machine.OpenSubKey("Software\J. River\Media Center $version\Plugins")) { throw "Media Center $version entry left in $view" }
-            }
-            if ($machine.OpenSubKey('Software\Classes\LyricsEditor_MCPlugin.CSLyricsEditor')) { throw "COM entry left in $view" }
-          }
-          if (-not [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64').OpenSubKey('Software\J. River\Media Center 36')) { throw "Media Center's own key was removed" }
-          $key = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry32').OpenSubKey('Software\J. River\Media Jukebox\Plugins\Interface\Lyrics Editor')
-          if ($key.GetValue('ProdID')) { throw 'Old Media Center entry left behind' }
-          if ($key.OpenSubKey('Options').GetValue('KEEP') -ne 'yes') { throw 'Old settings were removed' }
-
+      # First, so there is something to try even if a test below fails
       - uses: actions/upload-artifact@v6
         with:
           name: LyricsEditorSetup
-          path: Installer/Output/LyricsEditorSetup.exe
+          path: Installer/Output/LyricsEditorSetup.msi
+          if-no-files-found: error
+
+      - name: Get version 2.15, to update it
+        uses: actions/checkout@v5
+        with:
+          ref: a13734631ae055b0d80d939572cde81ac03ffb05
+          path: version2
+
+      - name: Get the last version 3 that came as an exe, to update it
+        uses: actions/checkout@v5
+        with:
+          ref: 94ab98866715b601ac1a7d1af6fc3524d1ed7720
+          path: version3exe
+
+      - name: Build those versions and the stand-in Media Center
+        shell: pwsh
+        run: |
+          $vs = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = & $vs -latest -products * -find 'MSBuild\**\Bin\MSBuild.exe' | Select-Object -First 1
+          # Keeps this version's build settings out of the old one
+          Set-Content version2\Directory.Build.props '<Project />'
+          & $msbuild version2\MC_Lyrics_Editor.sln /m /p:Configuration=Release '/p:Platform=Any CPU' /v:minimal
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet build version3exe/src/Plugin -c Release
+          if ($LASTEXITCODE) { exit 1 }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          foreach ($version in 'version2', 'version3exe') {
+            & $iscc /Qp $version\Installer\LyricsEditor.iss
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          dotnet build tests/Windows/FakeMediaCenter -c Release
+          if ($LASTEXITCODE) { exit 1 }
+          $fake = 'tests\Windows\FakeMediaCenter\bin\Release\FakeMediaCenter.dll'
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\RegAsm.exe" $fake /codebase /silent
+          & "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\RegAsm.exe" $fake /codebase /silent
+          $vcvars = & $vs -latest -products * -find 'VC\Auxiliary\Build\vcvarsall.bat' | Select-Object -First 1
+          foreach ($cpu in 'x64', 'x86') {
+            New-Item "host\$cpu" -ItemType Directory | Out-Null
+            cmd /c "`"$vcvars`" $cpu && cl /nologo /EHsc /MT /DUNICODE /D_UNICODE tests\Windows\NativeHost\NativeHost.cpp /Fo:host\$cpu\ /Fe:host\$cpu\NativeHost.exe"
+            if ($LASTEXITCODE) { exit 1 }
+          }
+
+      # Another build of the same version, like the next test build
+      - name: Build the MSI again
+        shell: pwsh
+        run: |
+          Copy-Item Installer\Output\LyricsEditorSetup.msi first.msi
+          dotnet build Installer -c Release --no-incremental
+          if ($LASTEXITCODE) { exit 1 }
+          Move-Item Installer\Output\LyricsEditorSetup.msi second.msi
+          Move-Item first.msi Installer\Output\LyricsEditorSetup.msi
+
+      - name: Update earlier versions
+        shell: pwsh
+        run: tests/Windows/setups.test.ps1 Before
+
+      - run: npm ci
+        working-directory: tests
+
+      - name: Open Edge's debugging port in the stand-in
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key NativeHost.exe '--remote-debugging-port=9333'
+
+      - name: Test the installed plugin (64-bit)
+        run: node tests/Windows/installed.test.js host/x64/NativeHost.exe screenshots
+        timeout-minutes: 4
+
+      - name: Test the installed plugin (32-bit)
+        if: always()
+        run: node tests/Windows/installed.test.js host/x86/NativeHost.exe screenshots
+        timeout-minutes: 4
+
+      - name: Repair and uninstall
+        shell: pwsh
+        run: tests/Windows/setups.test.ps1 After
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: setup-logs
+          path: setup-logs
 
       - uses: actions/upload-artifact@v6
         if: always()
@@ -124,7 +167,7 @@ jobs:
 
   release:
     if: github.ref == 'refs/heads/master'
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -140,6 +183,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: >
-          gh release create "v$VERSION" LyricsEditorSetup.exe
+          gh release create "v$VERSION" LyricsEditorSetup.msi
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
           --title "Lyrics Editor $VERSION" --generate-notes

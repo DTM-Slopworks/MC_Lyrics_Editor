@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The part that Media Center loads. It stays on .NET Framework, which is part of Windows, because
+       Media Center creates plugins through COM and nothing else then has to be installed for that. -->
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>LyricsEditor</AssemblyName>
+    <RootNamespace>LyricsEditor</RootNamespace>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>../LyricsEditor.snk</AssemblyOriginatorKeyFile>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Net.Http" />
+    <ProjectReference Include="../Core/Core.csproj" />
+    <None Include="ui/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

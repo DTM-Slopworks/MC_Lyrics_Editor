@@ -362,5 +362,5 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 # Release build and installer output
-/Build Files/
+/src/Plugin/bin/
 /Installer/Output/
