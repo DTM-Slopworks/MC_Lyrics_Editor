@@ -90,16 +90,18 @@ export function ask(text, ...buttons) {
 }
 
 let messageTimer;
-/** Shows a passing message, with an optional button { label, action }. */
+/** Shows a passing message, with an optional button { label, action }. @returns a function that takes this message away */
 export function say(text, { problem = false, button } = {}) {
   clearTimeout(messageTimer);
   const box = $('message');
   box.className = problem ? 'problem' : '';
-  box.replaceChildren(make('span', { textContent: text }));
+  const words = make('span', { textContent: text });
+  box.replaceChildren(words);
   if (button) box.append(make('button', { textContent: button.label, onclick: () => { box.hidden = true; button.action(); } }));
   if (problem || button) box.append(make('button', { textContent: 'Close', onclick: () => { box.hidden = true; } }));
   box.hidden = false;
-  if (!problem) messageTimer = setTimeout(() => { box.hidden = true; }, button ? 15000 : 3500);
+  if (!problem) messageTimer = setTimeout(() => { box.hidden = true; }, button ? 60000 : 3500);
+  return () => { if (words.isConnected) box.hidden = true; };
 }
 
 export const showProblem = error => say(error.message, { problem: true });
