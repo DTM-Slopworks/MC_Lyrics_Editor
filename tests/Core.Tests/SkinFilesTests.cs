@@ -54,6 +54,9 @@ public class SkinFilesTests
         Assert.Null(Folder("nowhere").Find(library));
         library.Skin = FakeLibrary.LoadSkins("skins.csv")["PixOS"];
         Assert.Null(Folder().Find(library));
+        //Even if an outdated setting names one
+        setting = "Phone Booth";
+        Assert.Null(Folder().Find(library));
     }
 
     [Fact]

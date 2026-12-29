@@ -182,9 +182,10 @@ namespace LyricsEditor
         }
 
         /// <summary>How well the skin fits the colors that Media Center gives: one point for each that's right, and one off for each that's wrong.</summary>
-        public int Score(ILibrary library, out bool perfect)
+        public int Score(ILibrary library, out int wrong)
         {
-            int right = 0, wrong = 0;
+            int right = 0;
+            wrong = 0;
             foreach (string item in new[] { "List", "Tree" })
                 foreach (string attribute in new[] { "Back", "Text", "SelectedBack", "SelectedText" })
                 {
@@ -195,7 +196,6 @@ namespace LyricsEditor
                     if (color == ((rgb.Value & 255) << 16 | (rgb.Value & 0xFF00) | rgb.Value >> 16)) right++;
                     else wrong++;
                 }
-            perfect = right >= 3 && wrong == 0;
             return right - wrong;
         }
 
@@ -303,7 +303,7 @@ namespace LyricsEditor
 
         /// <summary>
         /// The skin that is on, or null. Skins can share all their colors, so the setting comes first. But it's from
-        /// inside Media Center and could be out of date, so it isn't believed if another skin fits the colors better.
+        /// inside Media Center and could be out of date, so it isn't believed if another skin fits the colors better, or if at least half of its own are wrong.
         /// </summary>
         public SkinFiles Find(ILibrary library)
         {
@@ -314,7 +314,6 @@ namespace LyricsEditor
 
             string[] named = (setting ?? "").Split('\\', '/');
             string[] folders = Directory.GetDirectories(folder);
-            bool perfect;
             SkinFiles best = null;
             int bestScore = 0;
             foreach (string path in folders.OrderByDescending(f => named.Contains(Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)))
@@ -323,17 +322,17 @@ namespace LyricsEditor
                 if (skin == null)
                     continue;
                 bool isNamed = named.Contains(skin.Name, StringComparer.OrdinalIgnoreCase);
-                int score = skin.Score(library, out perfect);
-                if (isNamed && perfect)
+                int wrong, score = skin.Score(library, out wrong);
+                if (isNamed && wrong == 0 && score >= 3)
                 {
                     Found = skin.Name + ", from the setting";
                     return skin;
                 }
-                if (isNamed || (score >= 3 && score > bestScore))
+                if (isNamed ? score > 0 || wrong == 0 : score >= 3 && score > bestScore)
                 {
                     best = skin;
-                    bestScore = Math.Max(0, score);
-                    Found = skin.Name + (isNamed ? ", from the setting, but its colors differ" : ", from its colors") + "; the setting is " + (setting ?? "missing");
+                    bestScore = score;
+                    Found = skin.Name + (isNamed ? ", from the setting, though its colors don't all fit" : ", from its colors") + "; the setting is " + (setting ?? "missing");
                 }
             }
             return best;
