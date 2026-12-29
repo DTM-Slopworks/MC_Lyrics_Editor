@@ -45,12 +45,28 @@ jobs:
           path: trial/SkinTrial/build/SkinTrialSetup.exe
 
       - name: Install, run and uninstall it next to Lyrics Editor
+        timeout-minutes: 3
         run: |
+          # A program that hangs is stopped, with a picture of what it shows
+          function Invoke-Limited($file, $arguments, $seconds) {
+            $run = Start-Process $file $arguments -PassThru -NoNewWindow
+            $null = $run.Handle
+            if ($run.WaitForExit($seconds * 1000)) { return $run.ExitCode }
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $area = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $picture = [Drawing.Bitmap]::new($area.Width, $area.Height)
+            [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $area.Size)
+            New-Item screenshots -ItemType Directory -Force | Out-Null
+            $picture.Save("$PWD\screenshots\stuck.png")
+            Get-Process | Where-Object MainWindowTitle | ForEach-Object { Write-Host "$($_.Name): $($_.MainWindowTitle)" }
+            $run.Kill($true)
+            return 'stuck'
+          }
           $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', 'Registry64')
           $plugins = 'Software\J. River\Media Center 35\Plugins\Interface'
           $machine.CreateSubKey("$plugins\Lyrics Editor").SetValue('ProdID', 'LyricsEditor_MCPlugin.CSLyricsEditor')
-          $run = Start-Process build\SkinTrialSetup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log' -Wait -PassThru
-          if ($run.ExitCode) { Get-Content setup.log | Select-Object -Last 30; throw 'Setup failed' }
+          $code = Invoke-Limited build\SkinTrialSetup.exe '/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log' 40
+          if ($code -ne 0) { Get-Content setup.log | Select-Object -Last 30; throw "Setup: $code" }
           if ($machine.OpenSubKey("$plugins\Lyrics Editor Skin Trial").GetValue('ProdID') -ne 'LyricsEditorSkinTrial.Panel') { throw 'Not registered' }
 
           # In the order of main.xml
@@ -62,8 +78,8 @@ jobs:
             New-Item $skins -ItemType Directory -Force | Out-Null
             Copy-Item TestSkin "$skins\Test Skin" -Recurse
             Remove-Item $results -Recurse -ErrorAction Ignore
-            & "build\$cpu\PluginTest.exe"
-            if ($LASTEXITCODE) { throw "The $cpu test failed: $LASTEXITCODE" }
+            $code = Invoke-Limited "build\$cpu\PluginTest.exe" ' ' 25
+            if ($code -ne 0) { Get-Content "$results\report.txt" -ErrorAction Ignore; throw "The $cpu test: $code" }
             $report = Get-Content "$results\report.txt" -Raw
             $report
             if ($report -notmatch 'The skin is Test Skin' -or $report -notmatch 'Done\.') { throw 'The report is incomplete' }
