@@ -2,12 +2,12 @@
 
 A plugin for [JRiver Media Center](https://jriver.com) for cleaning up, finding and writing the lyrics stored in music files.
 
-This is version 3, a rewrite. Version 2 is on the `feature/cleanup` branch, and the original is on `master`.
+This is version 3, a rewrite. Version 2 is the [2.15 release](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/releases/tag/v2.15).
 
 ## Install
 
 1. Close Media Center.
-2. Run `LyricsEditorSetup.msi`. It needs 64-bit Windows. To get it, open the latest successful run of **Build installer** on the repository's Actions tab and download `LyricsEditorSetup`. It updates an earlier version, also one that came as an `.exe`, and keeps your settings.
+2. Run `LyricsEditorSetup.msi`. It needs 64-bit Windows. To get it, open the [latest release](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/releases/latest) and download it from **Assets**. It updates an earlier version, also one that came as an `.exe`, and keeps your settings.
 3. Open Media Center. If the plugin is new to it, go to **Options > Services > Interface Plug-ins > Manage Interface Plug-ins**, select **Lyrics Editor** and turn on **Show in MC?**.
 4. Open **Lyrics Editor** under **Services & Plug-ins**.
 
@@ -51,3 +51,5 @@ dotnet run --project tests/DevHost
 The last one serves the interface at `http://localhost:5080/`. To make the setup, run `dotnet build Installer -c Release` on Windows. It gets [WiX](https://docs.firegiant.com/wix/) by itself.
 
 The interface's own tests need Node.js: run `npm ci` and `npx playwright install chromium` in `tests`, build `tests/DevHost`, then run `node --test "ui/*.test.js"`.
+
+Every merge into `master` builds the setup, tests it and publishes it as a release. Releases of the same version are numbered 3.1, 3.1.1, 3.1.2 and so on. To start a new version, change `Version` in `Directory.Build.props`, such as to `3.2.0`.

@@ -1,11 +1,17 @@
 name: Build installer
 
 on:
+  # Includes merges into master. Tags are left out, because their commit has already been built.
   push:
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
   contents: read
+
+# Builds of master wait for each other, so that two of them can't pick the same version
+concurrency:
+  group: ${{ github.ref == 'refs/heads/master' && 'master' || github.run_id }}
 
 jobs:
   # Everything that doesn't need Windows
@@ -27,11 +33,34 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
+
+      # The first release of 3.1 is 3.1, and later ones are 3.1.1, 3.1.2 and so on, until Directory.Build.props says 3.2.
+      # Windows Installer compares these three numbers, so a test build gets the next one to be able to update a release.
+      - name: Pick the version
+        id: version
+        shell: pwsh
+        run: |
+          $file = 'Directory.Build.props'
+          $text = Get-Content $file -Raw
+          if ($text -notmatch '<Version>(\d+\.\d+)\.0</Version>') { throw "No version like 3.1.0 in $file" }
+          $base = $Matches[1]
+          $tags = git ls-remote --tags origin "refs/tags/v$base" "refs/tags/v$base.*"
+          if ($LASTEXITCODE) { exit 1 }
+          $last = $tags | ForEach-Object { if ($_ -match "refs/tags/v$([regex]::Escape($base))(?:\.(\d+))?$") { [int]$Matches[1] } } | Measure-Object -Maximum
+          $next = if ($last.Count) { $last.Maximum + 1 } else { 0 }
+          $version = if ($next) { "$base.$next" } else { $base }
+          # Test builds of other branches end in the number of their run
+          $run = if ($env:GITHUB_REF -eq 'refs/heads/master') { 0 } else { $env:GITHUB_RUN_NUMBER }
+          Set-Content $file $text.Replace($Matches[0], "<Version>$base.$next.$run</Version>") -NoNewline
+          "Building $base.$next.$run"
+          "version=$version" >> $env:GITHUB_OUTPUT
 
       - name: Build the plugin
         run: dotnet build src/Plugin -c Release
@@ -135,3 +164,25 @@ jobs:
         with:
           name: screenshots
           path: screenshots
+
+  release:
+    if: github.ref == 'refs/heads/master'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          name: LyricsEditorSetup
+
+      # Fails if the version already has a release, and never replaces its installer
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: >
+          gh release create "v$VERSION" LyricsEditorSetup.msi
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
+          --title "Lyrics Editor $VERSION" --generate-notes
