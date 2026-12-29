@@ -1,6 +1,7 @@
 // The ActiveX control that Media Center loads. It calls Init with its automation object, and the
 // control then fills itself with the trial's panel.
 #define _ATL_APARTMENT_THREADED
+#define _USRDLL
 #include "Panel.h"
 #include <atlbase.h>
 #include <atlcom.h>
@@ -72,7 +73,7 @@ public:
     LRESULT OnCreate(UINT, WPARAM, LPARAM, BOOL&) { Open(); return 0; }
     LRESULT OnSize(UINT, WPARAM, LPARAM size, BOOL& handled)
     {
-        if (panel) MoveWindow(panel, 0, 0, LOWORD(size), HIWORD(size), TRUE);
+        if (panel) ::MoveWindow(panel, 0, 0, LOWORD(size), HIWORD(size), TRUE);
         handled = FALSE;
         return 0;
     }
