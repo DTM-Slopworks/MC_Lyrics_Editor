@@ -1,11 +1,10 @@
 <!-- Installs Lyrics Editor and tells Windows and every installed version of Media Center about it.
-     The exe setup, LyricsEditor.iss, does the same. Each of them replaces what the other installed. -->
+     It also takes the place of the exe setup that earlier versions came with. -->
 <?define BuildDir = $(Plugin.TargetDir) ?>
 <?define PluginClass = {EF4F7E27-9226-4D41-8A05-D790315F7B30} ?>
 <?define PluginProgId = LyricsEditor_MCPlugin.CSLyricsEditor ?>
 <!-- The exe setup's AppId, with the ending that Inno Setup adds -->
 <?define ExeUninstallKey = Software\Microsoft\Windows\CurrentVersion\Uninstall\{DA9D8A31-8DFA-4963-B487-E7444CDB8B87}_is1 ?>
-<!-- LyricsEditor.iss reads this -->
 <?define OwnKey = Software\DTM Slopworks\Lyrics Editor ?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <!-- The UpgradeCode must stay the same forever, because it is how Windows finds the version to replace -->
@@ -30,14 +29,11 @@
       <RegistrySearch Root="HKCU" Key="Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" Type="raw" />
     </Property>
 
-    <!-- Stays in the folder of an earlier install, from either kind of setup -->
+    <!-- Stays in the folder of an earlier install, also one made by the exe setup -->
     <Property Id="INSTALLFOLDER">
       <RegistrySearch Root="HKLM" Key="$(ExeUninstallKey)" Name="InstallLocation" Type="raw" />
       <RegistrySearch Root="HKLM" Key="$(OwnKey)" Name="InstallFolder" Type="raw" />
     </Property>
-
-    <!-- The exe setup sets this when it removes the MSI to take its place -->
-    <Property Id="KEEPPLUGIN" Secure="yes" />
 
     <Binary Id="Actions" SourceFile="$(Actions.TargetDir)Actions.CA.dll" />
     <CustomAction Id="AddToMediaCenters" BinaryRef="Actions" DllEntry="AddToMediaCenters" />
@@ -48,7 +44,7 @@
     <SetProperty Id="InstallWebView2" Value="[INSTALLFOLDER]" Before="InstallWebView2" Sequence="execute" />
     <InstallExecuteSequence>
       <Custom Action="AddToMediaCenters" After="CostFinalize" Condition="NOT (REMOVE=&quot;ALL&quot;)" />
-      <Custom Action="RemoveFromMediaCenters" After="AddToMediaCenters" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND NOT KEEPPLUGIN" />
+      <Custom Action="RemoveFromMediaCenters" After="AddToMediaCenters" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
       <Custom Action="UnregisterVersion2" Before="RemoveRegistryValues" Condition="NOT (REMOVE=&quot;ALL&quot;)" />
       <Custom Action="InstallWebView2" After="InstallFiles" Condition="NOT (REMOVE=&quot;ALL&quot;) AND (NOT WEBVIEW2 OR WEBVIEW2=&quot;0.0.0.0&quot;)" />
     </InstallExecuteSequence>
@@ -99,10 +95,7 @@
       <?endif?>
       <Component Id="Registration$(BITS)" Guid="0E5B7B0C-51C5-4F0B-9C1B-5B0E4C2A6E$(BITS)" Bitness="always$(BITS)" Directory="$(Folder)">
         <?if $(BITS) = 64 ?>
-        <RegistryKey Root="HKLM" Key="$(OwnKey)">
-          <RegistryValue Name="InstallFolder" Value="[INSTALLFOLDER]" />
-          <RegistryValue Name="MsiProduct" Value="[ProductCode]" />
-        </RegistryKey>
+        <RegistryValue Root="HKLM" Key="$(OwnKey)" Name="InstallFolder" Value="[INSTALLFOLDER]" />
         <!-- Takes over from the exe setup -->
         <RemoveRegistryKey Root="HKLM" Key="$(ExeUninstallKey)" Action="removeOnInstall" />
         <RemoveFile Id="ExeUninstaller" Name="unins*.*" On="install" />

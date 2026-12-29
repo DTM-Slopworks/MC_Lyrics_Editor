@@ -1,6 +1,5 @@
 <Project Sdk="WixToolset.Sdk/5.0.2">
-  <!-- Builds the MSI. LyricsEditor.iss builds the exe from the same files.
-       WiX 5 is the last version that comes without an agreement to accept. It needs Windows. -->
+  <!-- WiX 5 is the last version that comes without an agreement to accept. It needs Windows. -->
   <PropertyGroup>
     <OutputName>LyricsEditorSetup</OutputName>
     <OutputPath>Output\</OutputPath>

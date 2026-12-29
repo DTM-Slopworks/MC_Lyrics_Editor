@@ -13,7 +13,6 @@ namespace LyricsEditor.Setup
     /// <summary>
     /// Finds the installed Media Centers and adds an entry for each one to the MSI's own Registry table, in
     /// memory. Windows Installer then does the writing and removing, and undoes it when the setup fails.
-    /// The [Code] section of LyricsEditor.iss follows the same rules.
     /// </summary>
     public static class Actions
     {

@@ -1,9 +1,9 @@
-# Installs, updates, swaps, repairs and uninstalls with the exe and the MSI, next to stand-in Media Centers.
+# Installs, updates, repairs and uninstalls next to stand-in Media Centers. Earlier versions came as an exe.
 # "Before" leaves the MSI installed for installed.test.js, and "After" goes on from there.
 # build.yml makes the setups. This changes the registry for the whole PC, so use a test PC.
 param([ValidateSet('Before', 'After')] $Part)
 $ErrorActionPreference = 'Stop'
-$exe = 'Installer\Output\LyricsEditorSetup.exe'
+$version3 = 'version3exe\Installer\Output\LyricsEditorSetup.exe'
 $msi = 'Installer\Output\LyricsEditorSetup.msi'
 $version2 = 'version2\Installer\Output\LyricsEditorSetup.exe'
 $folder = "$env:ProgramFiles\DTM Slopworks\Plugins\Lyrics Editor"
@@ -30,11 +30,10 @@ function Installed {
   $key.GetSubKeyNames() | Where-Object { $key.OpenSubKey($_).GetValue('DisplayName') -like 'Lyrics Editor*' }
 }
 
-function Check($kind, $centers = (35, 36)) {
+function Check($centers = (35, 36)) {
   $entries = @(Installed)
   if ($entries.Count -ne 1) { throw "Not one entry in the list of installed apps: $entries" }
-  if (($entries[0] -like '*_is1') -ne ($kind -eq 'exe')) { throw "Not installed by the ${kind}: $entries" }
-  if ((Test-Path "$folder\unins000.exe") -ne ($kind -eq 'exe')) { throw "The exe's uninstaller is wrong for the $kind" }
+  if ($entries[0] -like '*_is1' -or (Test-Path "$folder\unins*")) { throw "The exe's uninstaller is left: $entries" }
   foreach ($view in $machine.Keys) {
     foreach ($version in $centers) {
       $key = $machine[$view].OpenSubKey("Software\J. River\Media Center $version\$plugin")
@@ -55,7 +54,7 @@ function Check($kind, $centers = (35, 36)) {
   if (Compare-Object $wanted (Get-ChildItem "$folder\ui" | ForEach-Object Name)) { throw "Pages are missing or left over: $files" }
   if (@($files -eq 'WebView2Loader.dll').Count -ne 2 -or $files -notcontains 'LyricsEditor.Core.dll') { throw "Files are missing: $files" }
   if ($files -match 'NetSpell|StarRating|MC_Lyrics|\.dic' -or (Test-Path "$folder\Dictionary")) { throw "Files of version 2 are left: $files" }
-  "ok    installed by the $kind"
+  'ok    installed, once'
 }
 
 # A value that Media Center could keep with the plugin, which an update has to leave alone
@@ -91,25 +90,21 @@ if ($Part -eq 'Before') {
   $machine.Registry32.CreateSubKey("$old\Options").SetValue('KEEP', 'yes')
 
   Install $version2
-  Install $exe
-  Check exe
   Install $msi
-  Check msi
+  Check
   Run msiexec "/x `"$PWD\$msi`" /qn /norestart" '/l*v '
   CheckGone
 
-  Install $version2
-  Install $msi
-  Check msi
+  Install $version3
   $machine.Registry64.OpenSubKey($own, $true).SetValue('Shown', 'yes')
-  Install second.msi
-  Check msi
+  Install $msi
+  Check
   CheckKept
-  Install $exe
-  Check exe
+  Install second.msi
+  Check
   CheckKept
   Install $msi
-  Check msi
+  Check
   CheckKept
 }
 else {
@@ -118,14 +113,8 @@ else {
   Remove-Item "$folder\ui\main.js"
   # What the Repair button does
   Run msiexec "/i `"$PWD\$msi`" REINSTALL=ALL REINSTALLMODE=ecmus /qn /norestart" '/l*v '
-  Check msi (35, 36, 37)
+  Check (35, 36, 37)
   CheckKept
   Run msiexec "/x `"$PWD\$msi`" /qn /norestart" '/l*v '
-  CheckGone (35, 36, 37)
-
-  Install $exe
-  Check exe (35, 36, 37)
-  Run "$folder\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES' '/LOG='
-  for ($i = 0; $i -lt 50 -and (Test-Path $folder); $i++) { Start-Sleep -Milliseconds 200 }
   CheckGone (35, 36, 37)
 }

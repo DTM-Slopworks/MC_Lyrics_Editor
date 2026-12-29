@@ -36,23 +36,14 @@ jobs:
       - name: Build the plugin
         run: dotnet build src/Plugin -c Release
 
-      - name: Build the installers
-        shell: pwsh
-        run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
-          & $iscc /Qp Installer\LyricsEditor.iss
-          if ($LASTEXITCODE) { exit 1 }
-          dotnet build Installer -c Release
-          exit $LASTEXITCODE
+      - name: Build the installer
+        run: dotnet build Installer -c Release
 
       # First, so there is something to try even if a test below fails
       - uses: actions/upload-artifact@v6
         with:
           name: LyricsEditorSetup
-          path: |
-            Installer/Output/LyricsEditorSetup.exe
-            Installer/Output/LyricsEditorSetup.msi
+          path: Installer/Output/LyricsEditorSetup.msi
           if-no-files-found: error
 
       - name: Get version 2.15, to update it
@@ -61,7 +52,13 @@ jobs:
           ref: a13734631ae055b0d80d939572cde81ac03ffb05
           path: version2
 
-      - name: Build version 2.15 and the stand-in Media Center
+      - name: Get the last version 3 that came as an exe, to update it
+        uses: actions/checkout@v5
+        with:
+          ref: 94ab98866715b601ac1a7d1af6fc3524d1ed7720
+          path: version3exe
+
+      - name: Build those versions and the stand-in Media Center
         shell: pwsh
         run: |
           $vs = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -70,8 +67,14 @@ jobs:
           Set-Content version2\Directory.Build.props '<Project />'
           & $msbuild version2\MC_Lyrics_Editor.sln /m /p:Configuration=Release '/p:Platform=Any CPU' /v:minimal
           if ($LASTEXITCODE) { exit 1 }
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Qp version2\Installer\LyricsEditor.iss
+          dotnet build version3exe/src/Plugin -c Release
           if ($LASTEXITCODE) { exit 1 }
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          foreach ($version in 'version2', 'version3exe') {
+            & $iscc /Qp $version\Installer\LyricsEditor.iss
+            if ($LASTEXITCODE) { exit 1 }
+          }
           dotnet build tests/Windows/FakeMediaCenter -c Release
           if ($LASTEXITCODE) { exit 1 }
           $fake = 'tests\Windows\FakeMediaCenter\bin\Release\FakeMediaCenter.dll'
@@ -94,7 +97,7 @@ jobs:
           Move-Item Installer\Output\LyricsEditorSetup.msi second.msi
           Move-Item first.msi Installer\Output\LyricsEditorSetup.msi
 
-      - name: Update and swap the exe and the MSI
+      - name: Update earlier versions
         shell: pwsh
         run: tests/Windows/setups.test.ps1 Before
 
