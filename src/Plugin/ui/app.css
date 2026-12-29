@@ -56,7 +56,16 @@ main { flex: 1; display: flex; min-height: 0; padding: 0 8px 8px; }
 .empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 20px; color: var(--muted); }
 
 #editorPane { flex: 1 1 340px; min-width: 300px; display: flex; flex-direction: column; }
-.tools { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.icon { display: block; flex: none; }
+.tool { padding: 4px; }
+/* Each group has a line before it. Those at the start of a row are cut off. */
+#tools { display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; margin: 0 0 6px -9px; clip-path: inset(-4px -4px -4px 5px); }
+#tools .group { display: inline-flex; align-items: center; gap: 2px; margin-left: 3px; padding-left: 5px; border-left: 1px solid var(--border); }
+#tools button:not(.primary) { border-color: transparent; }
+#tools button:not(.primary):not(:hover:enabled) { background: none; }
+#tools .labeled { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; }
+#tools .split button:first-child { padding: 4px 3px 4px 5px; }
+#tools .split button.menu { padding: 4px 5px 4px 2px; }
 #textHolder { flex: 1; min-height: 60px; display: flex; }
 textarea { resize: none; }
 #lyrics { flex: 1; width: 100%; padding: 10px 12px; font-size: 15px; line-height: 1.55; user-select: text; }
@@ -94,8 +103,8 @@ textarea { resize: none; }
 .line input { flex: 0 1 200px; }
 
 .menuList { position: fixed; z-index: 5; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 4px; box-shadow: 0 6px 20px rgb(0 0 0 / .35); min-width: 170px; }
-.menuList button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; }
-.menuList button:hover:enabled, .menuList button:focus-visible { background: var(--button); outline: 0; }
+.menuList button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; background: none; padding: 6px 10px; }
+.menuList button.picked, .menuList button:hover:enabled, .menuList button:focus-visible { background: var(--button); outline: 0; }
 
 #message { position: fixed; left: 50%; bottom: 58px; transform: translateX(-50%); z-index: 6; display: flex; gap: 10px; align-items: center; max-width: min(640px, 90%); padding: 8px 10px 8px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 6px 20px rgb(0 0 0 / .35); }
 #message.problem { border-color: var(--warning); }

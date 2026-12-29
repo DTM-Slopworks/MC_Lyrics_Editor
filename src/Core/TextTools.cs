@@ -42,7 +42,10 @@ namespace LyricsEditor
                 case "footer": return AddFooter(text, settings.Footer);
                 case "headerFooter": return AddFooter(AddHeader(text, settings.Header), settings.Footer);
                 case "fixQuotes": return FixQuotes(text);
-                case "stripBrackets": return StripBrackets(text, settings.StripSquare, settings.StripCurly, settings.StripRound);
+                case "stripSquare": return StripBrackets(text, true, false, false);
+                case "stripCurly": return StripBrackets(text, false, true, false);
+                case "stripRound": return StripBrackets(text, false, false, true);
+                case "stripAll": return StripBrackets(text, true, true, true);
                 case "removeTimestamps": return RemoveTimestamps(text);
                 case "instrumental": return FixLineBreaks(settings.Instrumental);
                 case "fixLineBreaks": return text;

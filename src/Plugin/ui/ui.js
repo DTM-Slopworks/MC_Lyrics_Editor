@@ -1,5 +1,6 @@
 // Small building blocks: elements, menus, messages and questions.
 import { on, call } from './host.js';
+import { icon } from './icons.js';
 
 export const $ = id => document.getElementById(id);
 
@@ -27,14 +28,15 @@ function cover(change) {
 let openMenu = null;
 export function closeMenu() { openMenu?.(); }
 
-/** Items are { label, action, disabled }. */
+/** Items are { label, action, disabled, icon, picked }. */
 export function showMenu(anchor, items) {
   const wasOpen = openMenu?.anchor === anchor;
   closeMenu();
   if (wasOpen) return;
 
   const list = make('div', { className: 'menuList', role: 'menu' }, ...items.map(item =>
-    make('button', { role: 'menuitem', textContent: item.label, disabled: !!item.disabled, onclick: () => { closeMenu(); item.action(); } })));
+    make('button', { role: 'menuitem', className: item.picked ? 'picked' : '', disabled: !!item.disabled, onclick: () => { closeMenu(); item.action(); } },
+      item.icon ? icon(item.icon) : null, item.label)));
   document.body.append(list);
   cover(1);
 
