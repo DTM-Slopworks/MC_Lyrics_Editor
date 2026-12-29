@@ -54,14 +54,14 @@
     </InstallExecuteSequence>
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Name="DTM Slopworks">
-        <Directory Name="Plugins">
+      <Directory Id="COMPANYFOLDER" Name="DTM Slopworks">
+        <Directory Id="PLUGINSFOLDER" Name="Plugins">
           <Directory Id="INSTALLFOLDER" Name="Lyrics Editor">
             <Directory Id="UIFOLDER" Name="ui" />
             <Directory Id="DICTIONARYFOLDER" Name="Dictionary" />
-            <Directory Name="runtimes">
-              <Directory Name="win-x64"><Directory Id="X64FOLDER" Name="native" /></Directory>
-              <Directory Name="win-x86"><Directory Id="X86FOLDER" Name="native" /></Directory>
+            <Directory Id="RUNTIMESFOLDER" Name="runtimes">
+              <Directory Id="X64PARENT" Name="win-x64"><Directory Id="X64FOLDER" Name="native" /></Directory>
+              <Directory Id="X86PARENT" Name="win-x86"><Directory Id="X86FOLDER" Name="native" /></Directory>
             </Directory>
           </Directory>
         </Directory>
@@ -112,6 +112,16 @@
         <RemoveFile Id="OldRating" Name="StarRating.dll" On="install" />
         <RemoveFile Id="OldDictionary" Directory="DICTIONARYFOLDER" Name="en-US.dic" On="install" />
         <RemoveFolder Id="OldDictionaryFolder" Directory="DICTIONARYFOLDER" On="install" />
+        <!-- Windows Installer only removes folders that it made, and the exe setup may have made these -->
+        <RemoveFolder Id="EmptyX64FOLDER" Directory="X64FOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyX64PARENT" Directory="X64PARENT" On="uninstall" />
+        <RemoveFolder Id="EmptyX86FOLDER" Directory="X86FOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyX86PARENT" Directory="X86PARENT" On="uninstall" />
+        <RemoveFolder Id="EmptyRUNTIMESFOLDER" Directory="RUNTIMESFOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyUIFOLDER" Directory="UIFOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyINSTALLFOLDER" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyPLUGINSFOLDER" Directory="PLUGINSFOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyCOMPANYFOLDER" Directory="COMPANYFOLDER" On="uninstall" />
         <?endif?>
         <!-- Windows picks the highest version listed here, so earlier ones have to go -->
         <RemoveRegistryKey Root="HKLM" Key="Software\Classes\CLSID\$(PluginClass)" Action="removeOnInstall" />
