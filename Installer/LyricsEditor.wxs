@@ -1,0 +1,174 @@
+<!-- Installs Lyrics Editor and tells Windows and every installed version of Media Center about it.
+     It also takes the place of the exe setup that earlier versions came with. -->
+<?define BuildDir = $(Plugin.TargetDir) ?>
+<?define PluginClass = {EF4F7E27-9226-4D41-8A05-D790315F7B30} ?>
+<?define PluginProgId = LyricsEditor_MCPlugin.CSLyricsEditor ?>
+<!-- The exe setup's AppId, with the ending that Inno Setup adds -->
+<?define ExeUninstallKey = Software\Microsoft\Windows\CurrentVersion\Uninstall\{DA9D8A31-8DFA-4963-B487-E7444CDB8B87}_is1 ?>
+<?define OwnKey = Software\DTM Slopworks\Lyrics Editor ?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- The UpgradeCode must stay the same forever, because it is how Windows finds the version to replace -->
+  <Package Name="Lyrics Editor" Manufacturer="DTM Slopworks" Version="!(bind.fileVersion.PluginDll)"
+           UpgradeCode="6B0C3E52-7A0D-4B52-9E0F-2C8C5B1F7D14" InstallerVersion="500" Scope="perMachine">
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Lyrics Editor is installed. To go back to this one, uninstall the newer one first." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <!-- Replaces every file, because test builds with different files can have the same version -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+
+    <Property Id="NETFRAMEWORK">
+      <RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full" Name="Release" Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR NETFRAMEWORK &gt;= &quot;#528040&quot;"
+            Message="Lyrics Editor needs .NET Framework 4.8. Install it from Microsoft, then run this setup again." />
+
+    <!-- See https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution#detect-if-a-webview2-runtime-is-already-installed -->
+    <Property Id="WEBVIEW2">
+      <RegistrySearch Root="HKLM" Key="Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" Type="raw" Bitness="always32" />
+      <RegistrySearch Root="HKCU" Key="Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" Name="pv" Type="raw" />
+    </Property>
+
+    <!-- Stays in the folder of an earlier install, also one made by the exe setup -->
+    <Property Id="INSTALLFOLDER">
+      <RegistrySearch Root="HKLM" Key="$(ExeUninstallKey)" Name="InstallLocation" Type="raw" />
+      <RegistrySearch Root="HKLM" Key="$(OwnKey)" Name="InstallFolder" Type="raw" />
+    </Property>
+
+    <Binary Id="Actions" SourceFile="$(Actions.TargetDir)Actions.CA.dll" />
+    <CustomAction Id="AddToMediaCenters" BinaryRef="Actions" DllEntry="AddToMediaCenters" />
+    <CustomAction Id="RemoveFromMediaCenters" BinaryRef="Actions" DllEntry="RemoveFromMediaCenters" />
+    <CustomAction Id="UnregisterVersion2" BinaryRef="Actions" DllEntry="UnregisterVersion2" Execute="deferred" Impersonate="no" Return="ignore" />
+    <CustomAction Id="InstallWebView2" BinaryRef="Actions" DllEntry="InstallWebView2" Execute="deferred" Impersonate="no" Return="ignore" />
+    <SetProperty Id="UnregisterVersion2" Value="[INSTALLFOLDER]" Before="UnregisterVersion2" Sequence="execute" />
+    <SetProperty Id="InstallWebView2" Value="[INSTALLFOLDER]" Before="InstallWebView2" Sequence="execute" />
+    <InstallExecuteSequence>
+      <Custom Action="AddToMediaCenters" After="CostFinalize" Condition="NOT (REMOVE=&quot;ALL&quot;)" />
+      <Custom Action="RemoveFromMediaCenters" After="AddToMediaCenters" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="UnregisterVersion2" Before="RemoveRegistryValues" Condition="NOT (REMOVE=&quot;ALL&quot;)" />
+      <Custom Action="InstallWebView2" After="InstallFiles" Condition="NOT (REMOVE=&quot;ALL&quot;) AND (NOT WEBVIEW2 OR WEBVIEW2=&quot;0.0.0.0&quot;)" />
+    </InstallExecuteSequence>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="COMPANYFOLDER" Name="DTM Slopworks">
+        <Directory Id="PLUGINSFOLDER" Name="Plugins">
+          <Directory Id="INSTALLFOLDER" Name="Lyrics Editor">
+            <Directory Id="UIFOLDER" Name="ui" />
+            <Directory Id="DICTIONARYFOLDER" Name="Dictionary" />
+            <Directory Id="RUNTIMESFOLDER" Name="runtimes">
+              <Directory Id="X64PARENT" Name="win-x64"><Directory Id="X64FOLDER" Name="native" /></Directory>
+              <Directory Id="X86PARENT" Name="win-x86"><Directory Id="X86FOLDER" Name="native" /></Directory>
+            </Directory>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main">
+      <ComponentGroupRef Id="Program" />
+      <ComponentGroupRef Id="Pages" />
+      <ComponentGroupRef Id="Registration" />
+    </Feature>
+
+    <ComponentGroup Id="Program" Directory="INSTALLFOLDER">
+      <Component><File Id="PluginDll" Source="$(BuildDir)LyricsEditor.dll" /></Component>
+      <Component><File Source="$(BuildDir)LyricsEditor.Core.dll" /></Component>
+      <Component><File Source="$(BuildDir)Newtonsoft.Json.dll" /></Component>
+      <Component><File Source="$(BuildDir)Microsoft.Web.WebView2.Core.dll" /></Component>
+      <Component><File Source="$(BuildDir)Microsoft.Web.WebView2.WinForms.dll" /></Component>
+      <Component Directory="X64FOLDER"><File Id="Loader64" Source="$(BuildDir)runtimes\win-x64\native\WebView2Loader.dll" /></Component>
+      <Component Directory="X86FOLDER"><File Id="Loader32" Source="$(BuildDir)runtimes\win-x86\native\WebView2Loader.dll" /></Component>
+    </ComponentGroup>
+    <ComponentGroup Id="Pages" Directory="UIFOLDER">
+      <Files Include="$(BuildDir)ui\**" />
+    </ComponentGroup>
+
+    <!-- What RegAsm /codebase writes, for 64-bit and for 32-bit programs.
+         The custom actions add the entries for the installed Media Centers to these two components. -->
+    <ComponentGroup Id="Registration">
+      <?foreach BITS in 64;32 ?>
+      <!-- A 32-bit component can't be in a 64-bit folder, even without files -->
+      <?if $(BITS) = 64 ?>
+      <?define Folder = INSTALLFOLDER ?>
+      <?else?>
+      <?define Folder = ProgramFilesFolder ?>
+      <?endif?>
+      <Component Id="Registration$(BITS)" Guid="0E5B7B0C-51C5-4F0B-9C1B-5B0E4C2A6E$(BITS)" Bitness="always$(BITS)" Directory="$(Folder)">
+        <?if $(BITS) = 64 ?>
+        <RegistryValue Root="HKLM" Key="$(OwnKey)" Name="InstallFolder" Value="[INSTALLFOLDER]" />
+        <!-- Takes over from the exe setup -->
+        <RemoveRegistryKey Root="HKLM" Key="$(ExeUninstallKey)" Action="removeOnInstall" />
+        <RemoveFile Id="ExeUninstaller" Name="unins*.*" On="install" />
+        <!-- Files that only version 2 used -->
+        <RemoveFile Id="OldPlugin" Name="MC_Lyrics_Editor.dll" On="install" />
+        <RemoveFile Id="OldSpelling" Name="NetSpell.SpellChecker.dll" On="install" />
+        <RemoveFile Id="OldRating" Name="StarRating.dll" On="install" />
+        <RemoveFile Id="OldDictionary" Directory="DICTIONARYFOLDER" Name="en-US.dic" On="install" />
+        <RemoveFolder Id="OldDictionaryFolder" Directory="DICTIONARYFOLDER" On="install" />
+        <!-- Windows Installer only removes folders that it made, and the exe setup may have made these -->
+        <RemoveFolder Id="EmptyX64FOLDER" Directory="X64FOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyX64PARENT" Directory="X64PARENT" On="uninstall" />
+        <RemoveFolder Id="EmptyX86FOLDER" Directory="X86FOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyX86PARENT" Directory="X86PARENT" On="uninstall" />
+        <RemoveFolder Id="EmptyRUNTIMESFOLDER" Directory="RUNTIMESFOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyUIFOLDER" Directory="UIFOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyINSTALLFOLDER" Directory="INSTALLFOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyPLUGINSFOLDER" Directory="PLUGINSFOLDER" On="uninstall" />
+        <RemoveFolder Id="EmptyCOMPANYFOLDER" Directory="COMPANYFOLDER" On="uninstall" />
+        <?endif?>
+        <!-- Windows picks the highest version listed here, so earlier ones have to go -->
+        <RemoveRegistryKey Root="HKLM" Key="Software\Classes\CLSID\$(PluginClass)" Action="removeOnInstall" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\$(PluginProgId)" Value="LyricsEditor.LyricsEditorControl" />
+        <RegistryValue Root="HKLM" Key="Software\Classes\$(PluginProgId)\CLSID" Value="$(PluginClass)" />
+        <RegistryKey Root="HKLM" Key="Software\Classes\CLSID\$(PluginClass)">
+          <RegistryValue Value="LyricsEditor.LyricsEditorControl" KeyPath="yes" />
+          <RegistryValue Key="ProgId" Value="$(PluginProgId)" />
+          <RegistryKey Key="Implemented Categories\{62C8FE65-4EBB-45E7-B440-6E39B2CDBF29}" ForceCreateOnInstall="yes" ForceDeleteOnUninstall="yes" />
+          <RegistryKey Key="InprocServer32">
+            <RegistryValue Value="mscoree.dll" />
+            <RegistryValue Name="ThreadingModel" Value="Both" />
+          </RegistryKey>
+          <?foreach KEY in InprocServer32;InprocServer32\$(AssemblyVersion) ?>
+          <RegistryKey Key="$(KEY)">
+            <RegistryValue Name="Class" Value="LyricsEditor.LyricsEditorControl" />
+            <RegistryValue Name="Assembly" Value="LyricsEditor, Version=$(AssemblyVersion), Culture=neutral, PublicKeyToken=$(PublicKeyToken)" />
+            <RegistryValue Name="RuntimeVersion" Value="v4.0.30319" />
+            <RegistryValue Name="CodeBase" Value="file:///[INSTALLFOLDER]LyricsEditor.dll" />
+          </RegistryKey>
+          <?endforeach?>
+        </RegistryKey>
+      </Component>
+      <?undef Folder ?>
+      <?endforeach?>
+    </ComponentGroup>
+
+    <!-- WiX's own dialogs, without a license to accept or choices to make -->
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- Media Center can leave a new plugin hidden, which looks like a failed install -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALTEXT" Value="To see Lyrics Editor, open Media Center and go to Options &gt; Services &gt; Interface Plug-ins &gt; Manage Interface Plug-ins, then turn on &quot;Show in MC?&quot; for it. It will appear under Services and Plug-ins." />
+    <UI>
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Condition="Installed" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+      <ProgressText Action="InstallWebView2" Message="Installing Microsoft Edge WebView2" />
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Package>
+</Wix>
