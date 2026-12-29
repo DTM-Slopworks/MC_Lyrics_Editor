@@ -90,9 +90,9 @@ export async function showOptions({ settings, statusField, page, remember, purge
         if (hasStatusField) create.textContent = 'The field exists';
       }) });
       return [
-        group('Look', ...[[true, "The skin's own pictures"], [false, "Only the skin's colors"]].map(([value, label]) => make('label', { className: 'option' },
+        group('Look', ...[[true, 'Use skin assets'], [false, 'Use skin colors']].map(([value, label]) => make('label', { className: 'option' },
           make('input', { type: 'radio', name: 'skinPictures', checked: draft.skinPictures === value, onchange: () => { draft.skinPictures = value; } }), label)),
-          hint('Parts that a skin has no picture for keep their colors.')),
+          hint('Missing assets fall back to skin colors.')),
         group('Track list', use, ...colors),
         group('Update status', check('saveStatus', 'Record when I update lyrics'),
           hint('The date is kept in a Media Center field called LTEStatus, which has to exist first.'),

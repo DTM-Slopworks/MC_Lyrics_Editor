@@ -237,10 +237,10 @@ test("the skin's pictures can be turned off and on", async () => {
   assert.equal(await pictured('#tools button'), false);
   assert.equal(await page.locator('#options').evaluate(element => element.offsetHeight), plain);
   assert.equal(await page.locator('#lyrics').evaluate(element => getComputedStyle(element).backgroundColor), 'rgb(34, 34, 45)');
-  await choose("Only the skin's colors");
+  await choose('Use skin colors');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#save')).borderImageSource === 'none');
   assert.equal(await pictured('.row.current'), false);
-  await choose("The skin's own pictures");
+  await choose('Use skin assets');
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#save')).borderImageSource !== 'none');
 });
 

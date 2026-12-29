@@ -36,7 +36,7 @@ Run the setup again after upgrading to a new major version of Media Center, beca
 
 The interface asks for things by name, and `HostApi.cs` lists everything it can ask for.
 
-Media Center gives plugins its skin's colors, but not the pictures. `SkinFiles.cs` reads those from the skin's folder, and `skin.js` draws with them. Options has a switch, under Colors and status, to use only the colors. To see a skin in DevHost, set `SKINS` to a copy of Media Center's `Skins\Standard View` folder and open the page with `?skin=` and its name.
+Media Center gives plugins its skin's colors, but not the pictures. `SkinFiles.cs` reads those from the skin's folder, and `skin.js` draws with them. Options has the choice, under Colors and status: "Use skin assets" or "Use skin colors". To see a skin in DevHost, set `SKINS` to a copy of Media Center's `Skins\Standard View` folder and open the page with `?skin=` and its name.
 
 ## Build and test
 
