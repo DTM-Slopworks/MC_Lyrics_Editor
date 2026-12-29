@@ -104,3 +104,11 @@ jobs:
         with:
           name: skin-trial-screenshots
           path: trial/SkinTrial/screenshots
+
+      # So they can be seen where artifacts can't be downloaded
+      - name: Print the screenshots
+        if: always()
+        run: |
+          foreach ($file in Get-ChildItem screenshots\*.png -ErrorAction Ignore) {
+            "PICTURE $($file.Name) " + [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))
+          }

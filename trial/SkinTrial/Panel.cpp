@@ -587,7 +587,7 @@ class Panel
         case WM_SIZE: Layout(); return 0;
         case WM_TIMER: Next(); return 0;
         case WM_MOUSEMOVE: MouseMoved(At(GET_X_LPARAM(l), GET_Y_LPARAM(l))); return 0;
-        case WM_MOUSELEAVE: tracking = false; MouseMoved(0); tracking = false; return 0;
+        case WM_MOUSELEAVE: tracking = false; hot = 0; Redraw(); return 0;
         case WM_LBUTTONDOWN: held = At(GET_X_LPARAM(l), GET_Y_LPARAM(l)); SetCapture(window); Redraw(); return 0;
         case WM_LBUTTONUP:
             if (held == CheckBoxItem && hot == CheckBoxItem) checked = !checked;
