@@ -91,8 +91,8 @@
          The custom actions add the entries for the installed Media Centers to these two components. -->
     <ComponentGroup Id="Registration" Directory="INSTALLFOLDER">
       <?foreach BITS in 64;32 ?>
-      <?if $(BITS) = 64 ?>
-      <Component Id="Registration64" Guid="0E5B7B0C-51C5-4F0B-9C1B-5B0E4C2A6E64" Bitness="always64">
+      <Component Id="Registration$(BITS)" Guid="0E5B7B0C-51C5-4F0B-9C1B-5B0E4C2A6E$(BITS)" Bitness="always$(BITS)">
+        <?if $(BITS) = 64 ?>
         <RegistryKey Root="HKLM" Key="$(OwnKey)">
           <RegistryValue Name="InstallFolder" Value="[INSTALLFOLDER]" />
           <RegistryValue Name="MsiProduct" Value="[ProductCode]" />
@@ -106,9 +106,7 @@
         <RemoveFile Id="OldRating" Name="StarRating.dll" On="install" />
         <RemoveFile Id="OldDictionary" Directory="DICTIONARYFOLDER" Name="en-US.dic" On="install" />
         <RemoveFolder Id="OldDictionaryFolder" Directory="DICTIONARYFOLDER" On="install" />
-      <?else?>
-      <Component Id="Registration32" Guid="0E5B7B0C-51C5-4F0B-9C1B-5B0E4C2A6E32" Bitness="always32">
-      <?endif?>
+        <?endif?>
         <!-- Windows picks the highest version listed here, so earlier ones have to go -->
         <RemoveRegistryKey Root="HKLM" Key="Software\Classes\CLSID\$(PluginClass)" Action="removeOnInstall" />
         <RegistryValue Root="HKLM" Key="Software\Classes\$(PluginProgId)" Value="LyricsEditor.LyricsEditorControl" />
