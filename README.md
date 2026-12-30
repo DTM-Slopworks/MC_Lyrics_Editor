@@ -6,7 +6,9 @@ A plugin for [JRiver Media Center](https://jriver.com) for finding, cleaning up 
 
 [Install](#install) · [Your first track](#your-first-track) · [Find lyrics](#find-lyrics) · [Clean up lyrics](#clean-up-lyrics) · [Many tracks at once](#work-on-many-tracks-at-once) · [Problems](#if-something-isnt-right) · [For developers](#for-developers)
 
-**Where it came from:** I wrote version 2 by hand about 20 years ago. The [2.15 release](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/releases/tag/v2.15) is that version, with a few edits by Claude Code to make it run on modern versions of Windows and Media Center. Version 3, described here, is a complete rewrite by AI.
+**Where it came from:** I cobbled this plugin together quite some time ago. It was fairly popular for a while, but suffered from lack of upkeep and eventually couldn't even be installed on modern versions of Windows or JRMC. The [2.15 release](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/releases/tag/v2.15) is that original version, with a few targeted fixes by Claude Code to get it running again.
+
+Version 3, described here, is a ground-up rewrite by AI, with a new interface, better skin support, a cleaner architecture, and up-to-date libraries and lyrics sources. I don't expect to develop it much further, but I wanted to offer a version that wasn't stuck in the past.
 
 ## Install
 
