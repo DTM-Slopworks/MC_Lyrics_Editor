@@ -1,0 +1,51 @@
+name: Check for private things
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Find the new commits
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          DEFAULT: ${{ github.event.repository.default_branch }}
+        run: |
+          # A new branch has no earlier commit, and after a force push that commit can be gone
+          if ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then BEFORE="origin/$DEFAULT"; fi
+          echo "RANGE=$BEFORE..$HEAD" >> "$GITHUB_ENV"
+
+      - name: Test the check for private words
+        run: sh tests/checks.test.sh
+
+      - name: Look for passwords and keys
+        run: sh tools/checks/gitleaks.sh "$RANGE"
+
+      - name: Look for private words
+        if: always()
+        env:
+          PRIVATE_WORDS: ${{ secrets.PRIVATE_WORDS }}
+          # GitHub doesn't give secrets to these
+          NO_SECRETS: ${{ github.event.pull_request.head.repo.fork || github.actor == 'dependabot[bot]' }}
+        run: |
+          if [ -z "$PRIVATE_WORDS" ] && [ "$NO_SECRETS" = true ]; then
+            echo "::warning::Private words were NOT checked, because GitHub doesn't share the list with pull requests from outside. Read this one before merging."
+          elif [ -z "$PRIVATE_WORDS" ]; then
+            echo "::error::Private words were NOT checked. Add a repository secret named PRIVATE_WORDS, with one word or phrase per line."
+            exit 1
+          else
+            sh tools/checks/private-words.sh "$RANGE"
+          fi
