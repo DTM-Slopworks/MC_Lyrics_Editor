@@ -102,6 +102,14 @@ let openPages = () => [];
   await page.waitForFunction(() => document.querySelector('#lyrics').value.startsWith('Rufus - Track 3'));
   ok('copies and pastes through the clipboard');
 
+  // Zoe and Poughkeepsie are only known to Windows, and NASA is only right in the built-in list
+  await lyrics.fill('WE MET ZOE\'S BAND IN POUGHKEEPSIE\nROLLIN WITH NASA IN MAY');
+  await page.getByRole('button', { name: 'Capitals', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Sentence case' }).click();
+  await page.waitForFunction(() => document.querySelector('#lyrics').value !== 'WE MET ZOE\'S BAND IN POUGHKEEPSIE\nROLLIN WITH NASA IN MAY');
+  assert.equal(await lyrics.inputValue(), 'We met Zoe\'s band in Poughkeepsie\nRollin with NASA in may');
+  ok("sentence case looks names up in Windows' spelling checker");
+
   await page.locator('#preview').click();
   await until('the track plays', () => state().playing.length === 41 && state().position === 40 && state().playing[40] === 'Track 3');
   await openTrack('Track 7');

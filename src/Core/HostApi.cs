@@ -75,6 +75,7 @@ namespace LyricsEditor
             this.send = send;
             this.skins = skins;
             Theme = SkinTheme.Read(library);
+            LookUpNames();
             editor.Progress = (label, done, total) => SendEvent("progress", new { label, done, total });
 
             methods = new Dictionary<string, Func<JObject, Task<object>>>
@@ -97,7 +98,7 @@ namespace LyricsEditor
                 ["save"] = p => Now(editor.Save(p["edit"].ToObject<TrackEdit>(Serializer))),
                 ["rate"] = p => { editor.Rate((int)p["track"], (int)p["stars"]); return Now(null); },
 
-                ["tool"] = p => Now(TextTools.Apply((string)p["tool"], (string)p["text"], editor.Settings)),
+                ["tool"] = p => Now(TextTools.Apply((string)p["tool"], (string)p["text"], editor.Settings, editor.Names)),
                 ["batch"] = async p => await editor.Batch((string)p["action"], Ids(p)),
                 ["undoBatch"] = async p => await editor.UndoBatch(),
                 ["findMissing"] = async p => await editor.FindMissing(Ids(p)),
@@ -143,7 +144,10 @@ namespace LyricsEditor
                     Settings settings = p["settings"].ToObject<Settings>(Serializer).Checked();
                     settings.Interface = editor.Settings.Interface;
                     store.Save(settings);
+                    bool sameLanguage = settings.SpellingLanguage == editor.Settings.SpellingLanguage;
                     editor.Settings = settings;
+                    if (!sameLanguage)
+                        LookUpNames();
                     return Now(settings);
                 },
                 ["remember"] = p =>
@@ -185,6 +189,11 @@ namespace LyricsEditor
             {
                 Send(new { id, error = e.Message });
             }
+        }
+
+        private void LookUpNames()
+        {
+            editor.Names = new Names(text => shell.CheckSpelling(text, editor.Settings.SpellingLanguage));
         }
 
         /// <summary>Reads the skin again, and tells the interface if it has changed.</summary>

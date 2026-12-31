@@ -78,6 +78,9 @@
       <Component><File Source="$(BuildDir)Microsoft.Web.WebView2.WinForms.dll" /></Component>
       <Component Directory="X64FOLDER"><File Id="Loader64" Source="$(BuildDir)runtimes\win-x64\native\WebView2Loader.dll" /></Component>
       <Component Directory="X86FOLDER"><File Id="Loader32" Source="$(BuildDir)runtimes\win-x86\native\WebView2Loader.dll" /></Component>
+      <!-- The licenses of these files ask for a copy to come with them -->
+      <Component><File Source="..\LICENSE.txt" /></Component>
+      <Component><File Source="..\THIRD-PARTY-NOTICES.txt" /></Component>
     </ComponentGroup>
     <ComponentGroup Id="Pages" Directory="UIFOLDER">
       <Files Include="$(BuildDir)ui\**" />

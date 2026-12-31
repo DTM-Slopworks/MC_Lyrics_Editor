@@ -77,6 +77,9 @@ namespace LyricsEditor
 
         public Settings Settings { get; set; }
 
+        /// <summary>What sentence case looks up names in</summary>
+        public Names Names { get; set; } = new Names();
+
         /// <summary>Changes that the interface has but Media Center doesn't yet.</summary>
         public TrackEdit Unsaved { get; set; }
 
@@ -284,7 +287,7 @@ namespace LyricsEditor
             string label;
             switch (action)
             {
-                case "autoCorrect": label = "Correcting lyrics"; change = lyrics => lyrics == "" ? "" : TextTools.AutoCorrect(lyrics, Settings); break;
+                case "autoCorrect": label = "Correcting lyrics"; change = lyrics => lyrics == "" ? "" : TextTools.AutoCorrect(lyrics, Settings, Names); break;
                 case "instrumental": label = "Marking as instrumental"; change = lyrics => TextTools.FixLineBreaks(Settings.Instrumental); break;
                 case "clear": label = "Clearing lyrics"; change = lyrics => ""; break;
                 case "purgeStatus": return await PurgeStatus(ids);

@@ -52,7 +52,8 @@ function Check($centers = (35, 36)) {
   $wanted = Get-ChildItem src\Plugin\ui -File | ForEach-Object Name
   $files = Get-ChildItem $folder -Recurse -File | ForEach-Object Name
   if (Compare-Object $wanted (Get-ChildItem "$folder\ui" | ForEach-Object Name)) { throw "Pages are missing or left over: $files" }
-  if (@($files -eq 'WebView2Loader.dll').Count -ne 2 -or $files -notcontains 'LyricsEditor.Core.dll') { throw "Files are missing: $files" }
+  if (@($files -eq 'WebView2Loader.dll').Count -ne 2 -or $files -notcontains 'LyricsEditor.Core.dll' -or
+    $files -notcontains 'LICENSE.txt' -or $files -notcontains 'THIRD-PARTY-NOTICES.txt') { throw "Files are missing: $files" }
   if ($files -match 'NetSpell|StarRating|MC_Lyrics|\.dic' -or (Test-Path "$folder\Dictionary")) { throw "Files of version 2 are left: $files" }
   'ok    installed, once'
 }
