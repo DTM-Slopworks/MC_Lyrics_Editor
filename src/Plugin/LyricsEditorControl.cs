@@ -38,6 +38,7 @@ namespace LyricsEditor
         private SiteBrowser sites;
         private HostApi api;
         private readonly List<DateTime> restarts = new List<DateTime>();
+        private static bool loaderChosen;
         private bool started, wasVisible;
 
         /// <summary>Called by Media Center with its MJAutomation object.</summary>
@@ -151,7 +152,10 @@ namespace LyricsEditor
         {
             if (environment == null)
             {
-                CoreWebView2Environment.SetLoaderDllFolderPath(Path.Combine(InstallFolder, "runtimes", IntPtr.Size == 8 ? "win-x64" : "win-x86", "native"));
+                //WebView2 refuses this once it has been used in the process
+                if (!loaderChosen)
+                    CoreWebView2Environment.SetLoaderDllFolderPath(Path.Combine(InstallFolder, "runtimes", IntPtr.Size == 8 ? "win-x64" : "win-x86", "native"));
+                loaderChosen = true;
                 environment = CoreWebView2Environment.CreateAsync(null, Path.Combine(DataFolder, "Browser"));
             }
             return environment;
