@@ -6,14 +6,18 @@ A plugin for [JRiver Media Center](https://jriver.com) for finding, cleaning up 
 
 [Install](#install) · [Your first track](#your-first-track) · [Find lyrics](#find-lyrics) · [Clean up lyrics](#clean-up-lyrics) · [Many tracks at once](#work-on-many-tracks-at-once) · [Problems](#if-something-isnt-right) · [For developers](#for-developers)
 
-**Where it came from:** I cobbled this plugin together quite some time ago. It was fairly popular for a while, but suffered from lack of upkeep and eventually couldn't even be installed on modern versions of Windows or JRMC. The [2.15 release](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/releases/tag/v2.15) is that original version, with a few targeted fixes by Claude Code to get it running again.
+**Where it came from:** I cobbled this plugin together quite some time ago. It was fairly popular for a while, but suffered from lack of upkeep and eventually couldn't even be installed on modern versions of Windows or JRMC. [Version 2.15](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/tree/v2.15) (source code only) is that original version, with a few targeted fixes by Claude Code to get it running again.
 
 Version 3, described here, is a ground-up rewrite by AI, with a new interface, better skin support, a cleaner architecture, and up-to-date libraries and lyrics sources. I don't expect to develop it much further, but I wanted to offer a version that wasn't stuck in the past.
 
 ## Install
 
+You need 64-bit Windows and JRiver Media Center. It has been tested in Media Center 35 (64-bit). The setup adds it to every version of Media Center it finds, but others haven't been tried.
+
 1. Close Media Center.
-2. Run `LyricsEditorSetup.msi`. It needs 64-bit Windows. To get it, open the [latest release](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/releases/latest) and download it from **Assets**. It updates an earlier version, also one that came as an `.exe`, and keeps your settings.
+2. Run `LyricsEditorSetup.msi`. To get it, open the [latest release](https://github.com/DTM-Slopworks/MC_Lyrics_Editor/releases/latest) and download it from **Assets**. It updates an earlier version, also one that came as an `.exe`, and keeps your settings.
+
+   Windows may warn about an unknown publisher, because the setup isn't signed. If it says "Windows protected your PC", choose **More info > Run anyway**.
 3. Open Media Center. If the plugin is new to it, go to **Options > Services > Interface Plug-ins > Manage Interface Plug-ins**, select **Lyrics Editor** and turn on **Show in MC?**.
 4. Open **Lyrics Editor** under **Services & Plug-ins**.
 
@@ -22,6 +26,10 @@ Version 3, described here, is a ground-up rewrite by AI, with a new interface, b
 To update, close Media Center and run the newer setup over the old one.
 
 Run the setup again after upgrading to a new major version of Media Center, because each version keeps its own list of plugins. It then asks what to do: choose **Repair**. To go back to version 2, uninstall version 3 first.
+
+### Uninstalling
+
+Close Media Center, then uninstall **Lyrics Editor** from the list of installed apps in Windows Settings. Lyrics you've saved stay in your music library. Your settings stay too, so delete the folders under [Where it keeps your data](#where-it-keeps-your-data) if you don't want them.
 
 ## Your first track
 
@@ -114,6 +122,12 @@ These save right away, but each asks first. To put the lyrics back, press **Undo
 
 - Settings: `%AppData%\Lyrics Editor\settings.json`. The first start copies version 2's settings, and leaves the originals alone.
 - The browser's data, and `log.txt` if something went wrong: `%LocalAppData%\Lyrics Editor`
+
+## License
+
+Lyrics Editor is under the [MIT License](LICENSE.txt). It comes with parts made by others, under the licenses in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+The MIT License doesn't cover other people's work in version 2.15 and earlier, which is still in this repository's history: the NetSpell spelling checker and its dictionary, the Cambia Research snippets, the star rating control, the registry helper (`ModifyRegistry.cs`) and the toolbar icons. NetSpell, the dictionary and the snippets have their own licenses. No license was found for the star rating control or the registry helper, and it isn't known where the icons came from. None of it is in version 3.
 
 ## For developers
 
