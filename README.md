@@ -75,6 +75,8 @@ The other buttons do one job each. Point at a button to see its name. Most work 
 | Indent − and + | Moves lines left or right |
 | Spelling | Goes through the mistakes one at a time |
 
+**Sentence case** keeps the capitals of names if the lyrics already have them. If the lyrics are ALL CAPS, Title Case or all lowercase, it looks names up in a built-in list and in Windows' spelling checker. If it still gets one wrong, select it, press **Always capitalize** and write it the way you want. To add many at once, use **Options > Tools > Import from a text file**.
+
 A button with an arrow beside it has a menu, and repeats your last choice when you press the button itself.
 
 ## Work on many tracks at once
