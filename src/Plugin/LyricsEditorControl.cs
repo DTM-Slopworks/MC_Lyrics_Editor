@@ -37,6 +37,7 @@ namespace LyricsEditor
         private WebView2 view;
         private SiteBrowser sites;
         private HostApi api;
+        private readonly List<DateTime> restarts = new List<DateTime>();
         private bool started, wasVisible;
 
         /// <summary>Called by Media Center with its MJAutomation object.</summary>
@@ -79,7 +80,7 @@ namespace LyricsEditor
             try
             {
                 SynchronizationContext.SetSynchronizationContext(context);
-                view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
+                WebView2 opened = view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = BackColor };
                 Controls.Add(view);
                 await view.EnsureCoreWebView2Async(await GetEnvironment());
 
@@ -96,7 +97,10 @@ namespace LyricsEditor
                 core.ContextMenuRequested += AddToContextMenu;
                 core.ProcessFailed += (s, e) =>
                 {
-                    Log("The browser failed: " + e.ProcessFailedKind);
+                    Log(string.Format("The browser failed: {0}, {1}, exit code 0x{2:X8}", e.ProcessFailedKind, e.Reason, e.ExitCode));
+                    //All of Edge is gone, and left like this the plugin would stay blank. The view can't be replaced inside its own event.
+                    if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+                        context.Post(_ => Restart(opened), null);
                     if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited)
                     {
                         Guard(SaveUnsaved);
@@ -113,6 +117,34 @@ namespace LyricsEditor
             {
                 ShowFailure(e);
             }
+        }
+
+        /// <summary>Opens the interface again after Edge has closed, which other programs that hook into it can cause.</summary>
+        private async void Restart(WebView2 failed)
+        {
+            if (view != failed || IsDisposed || Disposing)
+                return;
+            view = null;
+            environment = null;
+            Guard(SaveUnsaved);
+            Guard(() => sites?.Close());
+            Guard(failed.Dispose);
+
+            restarts.RemoveAll(time => DateTime.UtcNow - time > TimeSpan.FromMinutes(1));
+            if (restarts.Count == 3)
+            {
+                ShowFailure(new InvalidOperationException("Microsoft Edge WebView2 keeps closing. A program that draws over other programs, such as RivaTuner Statistics Server, can cause this."));
+                return;
+            }
+            restarts.Add(DateTime.UtcNow);
+
+            //Gives what is left of the old browser time to let go of its files
+            await Task.Delay(500);
+            if (IsDisposed || Disposing)
+                return;
+            Log("Opening the interface again");
+            started = false;
+            Start();
         }
 
         private Task<CoreWebView2Environment> GetEnvironment()
