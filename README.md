@@ -37,9 +37,9 @@ Close Media Center, then uninstall **Lyrics Editor** from the list of installed 
 2. Click a track in the list. A filled dot means it has lyrics, and an empty one means it doesn't.
 3. Type or paste lyrics, or press **Find lyrics** on the right.
 4. Press **Auto correct** to tidy them up.
-5. Press the **→** button. It saves the track and opens the next one.
+5. Press **Next**. It saves the track and opens the next one.
 
-**Changes are saved when you move to another track or leave Lyrics Editor**, not only when you press **Save** or Ctrl+S. If you'd rather be asked first, turn on **Options > Fields and files > Ask before saving when I change track**. To drop your changes instead, open the menu beside **→** and choose **Next without saving**, or press **Reload from file** to stay on the track.
+**Changes are saved when you move to another track or leave Lyrics Editor**, not only when you press **Save** or Ctrl+S. If you'd rather be asked first, turn on **Options > Fields and files > Ask before saving when I change track**. To drop your changes instead, open the menu beside **Next** and choose **Next without saving**, or press **Reload from file** to stay on the track. **Options** is the gear in the lower right corner.
 
 ## Find lyrics
 
@@ -89,21 +89,21 @@ A button with an arrow beside it has a menu, and repeats your last choice when y
 
 ## Work on many tracks at once
 
-The **Whole list** menu works on **every track shown in the list**, so narrow the list down first with the filter box, or with **Without lyrics** or **With lyrics**.
+The **Batch** menu above the track list works on **every track shown in the list**, so narrow the list down first with the filter box, or with **Without lyrics** or **With lyrics**.
 
 - **Auto correct all** cleans up every track, without the spelling check.
 - **Find missing lyrics** looks up the tracks that have none. It saves lyrics only when the recording matches, so it can leave some empty.
 - **Set all to "[Instrumental]"** replaces all their lyrics.
 - **Clear all lyrics** removes them.
 
-These save right away, but each asks first. To put the lyrics back, press **Undo all** in the message that follows, or choose **Whole list > Undo all** later. **Do it before you refresh, switch playlists, change Options or close Media Center**, because loading the list again ends the undo. Only the last change can be undone, so try a short playlist first.
+These save right away, but each asks first. To put the lyrics back, press **Undo all** in the message that follows, or choose **Batch > Undo all** later. **Do it before you refresh, switch playlists, change Options or close Media Center**, because loading the list again ends the undo. Only the last change can be undone, so try a short playlist first.
 
 ## More things it can do
 
-- **Listen while you edit.** **Preview track** plays the open track, and **Return to Playing Now** goes back to what was playing.
+- **Listen while you edit.** **Preview track** plays the open track, and **Resume Playing Now** goes back to what was playing.
 - **Fix the track's details.** Edit the name, artist, album and rating on the right. You can add up to six more Media Center fields under **Options > Fields and files**.
 - **Look tracks up by itself.** Turn on **Options > Finding lyrics > Look up tracks without lyrics as soon as I open them**.
-- **Color the track list** by which tracks have lyrics, under **Options > Colors and status**.
+- **Color the circles in the track list**, under **Options > Colors and status**, to see at a glance which tracks have lyrics, which don't, and which you've edited in Lyrics Editor. What the colors mean is shown under the list.
 - **Keep track of what you've done.** Under **Options > Colors and status**, press **Create the field** and turn on **Record when I update lyrics**. You can then hide finished tracks under **Fields and files**.
 - **Match Media Center's skin.** It does so by itself. If the skin's pictures don't look right, choose **Use skin colors** under **Options > Colors and status**.
 

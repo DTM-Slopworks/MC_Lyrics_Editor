@@ -92,13 +92,17 @@ export class TrackList {
 
   makeRow(row, position) {
     const current = row.id === this.current;
+    const dot = make('span', { className: row.hasLyrics ? 'dot has' : 'dot', role: 'img', 'aria-label': (row.hasLyrics ? 'Has lyrics' : 'No lyrics') + (row.updated ? ', edited in Lyrics Editor' : '') });
+    // Not on the current row, whose background can be too close to the color
+    if (this.colors && !current) {
+      dot.classList.add('colored');
+      dot.style.color = row.updated ? this.colors.updated : row.hasLyrics ? this.colors.has : this.colors.none;
+    }
     const element = make('div', { id: 'row' + row.id, className: current ? 'row current' : 'row', role: 'option', 'aria-selected': current, 'aria-posinset': position + 1, 'aria-setsize': this.view.length },
-      make('span', { className: row.hasLyrics ? 'dot has' : 'dot', role: 'img', 'aria-label': row.hasLyrics ? 'Has lyrics' : 'No lyrics' }),
+      dot,
       ...this.look.columns.map(column => make('span', { textContent: row[column] })));
     element.dataset.id = row.id;
     element.style.top = position * ROW + 'px';
-    if (this.colors && !current)
-      element.style.color = row.updated ? this.colors.updated : row.hasLyrics ? this.colors.has : this.colors.none;
     return element;
   }
 

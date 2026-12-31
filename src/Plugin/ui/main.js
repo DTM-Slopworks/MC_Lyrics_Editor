@@ -287,7 +287,9 @@ $('listActions').addEventListener('click', () => showMenu($('listActions'), [
 
 // Buttons
 
-for (const id of ['previous', 'next']) $(id).append(icon(id, 16));
+$('previous').prepend(icon('previous', 16));
+$('next').append(icon('next', 16));
+$('options').append(icon('options'));
 
 $('save').addEventListener('click', attempt(save));
 $('reload').addEventListener('click', attempt(async () => {
@@ -351,13 +353,13 @@ function applySettings() {
   list.tooltips = settings.showTooltips;
   list.colors = settings.useColors ? { has: settings.hasLyricsColor, none: settings.noLyricsColor, updated: settings.updatedLyricsColor } : null;
   list.draw();
-  const legend = [['Has lyrics', settings.hasLyricsColor], ['No lyrics', settings.noLyricsColor]];
-  if (settings.saveStatus && statusField && !settings.hideUpdated) legend.push(['Lyrics updated', settings.updatedLyricsColor]);
+  const legend = [['Has lyrics', settings.hasLyricsColor, 'dot has colored'], ['No lyrics', settings.noLyricsColor, 'dot colored']];
+  if (settings.saveStatus && statusField && !settings.hideUpdated) legend.push(['Edited in Lyrics Editor', settings.updatedLyricsColor, 'dot has colored']);
   $('legend').hidden = !(settings.useColors && settings.showLegend);
-  $('legend').replaceChildren(...legend.map(([label, color]) => {
-    const item = make('span', { textContent: label });
-    item.style.color = color;
-    return item;
+  $('legend').replaceChildren(...legend.map(([label, color, className]) => {
+    const dot = make('span', { className });
+    dot.style.color = color;
+    return make('span', {}, dot, label);
   }));
   showSites();
   box.updateButtons();
@@ -400,7 +402,7 @@ attempt(async () => {
   if (settings.interface.list) list.setLook(settings.interface.list);
   if (settings.interface.listWidth) $('listPane').style.width = settings.interface.listWidth + 'px';
   $('return').disabled = !start.previewing;
-  $('options').title = 'Lyrics Editor ' + start.version;
+  $('options').title = `Options (Lyrics Editor ${start.version})`;
   applySettings();
   showPlaylists();
   choosePlaylist(settings.rememberPlaylist ? settings.interface.playlist : 'Playing Now');

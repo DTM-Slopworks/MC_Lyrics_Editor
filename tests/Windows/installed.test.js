@@ -45,12 +45,16 @@ async function start(environment = {}) {
   host.stdout.on('data', data => process.stdout.write(`      host: ${data}`));
   host.stderr.on('data', data => process.stdout.write(`      host: ${data}`));
   const closed = new Promise(resolve => host.once('exit', resolve));
+  return { host, closed, ...await connect() };
+}
+
+async function connect() {
   const browser = await until('the browser starts', () => chromium.connectOverCDP('http://127.0.0.1:9333'));
   const page = await until('the interface opens', () => browser.contexts().flatMap(context => context.pages()).find(p => p.url().includes('lyrics-editor.example')));
   page.setDefaultTimeout(15000);
   openPages = () => browser.contexts().flatMap(context => context.pages());
   await page.locator('.row.current').waitFor();
-  return { host, browser, page, closed };
+  return { browser, page };
 }
 
 let openPages = () => [];
@@ -71,7 +75,15 @@ let openPages = () => [];
   let { host, browser, page, closed } = await start({ FAKE_MC_PLAYING: '1' });
   const lyrics = page.locator('#lyrics');
   const row = name => page.locator('.row', { has: page.getByText(name, { exact: true }) });
-  const openTrack = async name => { await row(name).click(); await page.waitForFunction(name => document.querySelector('[data-field=name]').value === name, name); };
+  const openTrack = async name => {
+    // Rows far from the visible ones aren't there until the list is scrolled
+    for (let top = 0; !await row(name).count() && top < 1200; top += 200) {
+      await page.locator('#rows').evaluate((rows, top) => { rows.scrollTop = top; }, top);
+      await pause(100);
+    }
+    await row(name).click();
+    await page.waitForFunction(name => document.querySelector('[data-field=name]').value === name, name);
+  };
   const ok = name => console.log('ok    ' + name);
 
   assert.equal(await page.locator('#count').innerText(), '40 tracks');
@@ -190,6 +202,22 @@ let openPages = () => [];
   await page.locator('#return').click();
   await until('the paused track is back where it was', () => state().playing.length === 40 && state().position === 3 && state().state === 1 && state().time >= 42 && state().time < 60);
   ok('returns to a paused track');
+
+  // Other programs that hook into Edge can make it crash
+  await openTrack('Track 8');
+  await page.locator('#lyrics').fill('Typed, then crashed');
+  await pause(300);
+  execFileSync('powershell', ['-NoProfile', '-Command', `$found = @(Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" |
+    Where-Object { $_.CommandLine -like '*--webview-exe-name=*NativeHost.exe*' -and $_.CommandLine -notlike '*--type=*' })
+    if ($found.Count -ne 1) { throw "$($found.Count) browsers" }
+    Stop-Process -Id $found[0].ProcessId -Force`]);
+  await browser.close().catch(() => {});
+  ({ browser, page } = await connect());
+  await until('lyrics are saved after a crash', () => state().tracks['Track 8'].Lyrics === 'Typed, then crashed');
+  await openTrack('Track 9');
+  await pause(500);
+  desktopPicture('after-crash');
+  ok('opens again when the browser crashes');
 
   await page.locator('#playlist').selectOption('Big');
   await page.locator('#count', { hasText: '3,000 tracks' }).waitFor();
