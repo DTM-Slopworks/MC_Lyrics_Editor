@@ -47,7 +47,7 @@ export async function showOptions({ settings, statusField, page, remember, purge
         file.value = '';
       }) });
       return [
-        group('Words to always write this way', hint('One on each line. Sentence case uses them.'), words, file, make('button', { type: 'button', textContent: 'Import from a text file…', onclick: () => file.click() })),
+        group('Words to always write this way', hint('One on each line. Sentence case uses them. It already knows common names, so add only the ones it gets wrong.'), words, file, make('button', { type: 'button', textContent: 'Import from a text file…', onclick: () => file.click() })),
         group('Header', area('header', 'Header', 2)),
         group('Footer', area('footer', 'Footer', 2)),
         group('Brackets to remove', check('stripSquare', '[ square ]'), check('stripCurly', '{ curly }'), check('stripRound', '( round )'), hint('Auto correct removes these. The Brackets button has a menu of its own. The times in synced lyrics are kept.')),

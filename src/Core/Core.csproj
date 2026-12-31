@@ -8,6 +8,7 @@
     <AssemblyOriginatorKeyFile>../LyricsEditor.snk</AssemblyOriginatorKeyFile>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="AlwaysCapitalize.txt" LogicalName="AlwaysCapitalize.txt" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 </Project>
