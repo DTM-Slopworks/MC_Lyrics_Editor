@@ -75,7 +75,15 @@ let openPages = () => [];
   let { host, browser, page, closed } = await start({ FAKE_MC_PLAYING: '1' });
   const lyrics = page.locator('#lyrics');
   const row = name => page.locator('.row', { has: page.getByText(name, { exact: true }) });
-  const openTrack = async name => { await row(name).click(); await page.waitForFunction(name => document.querySelector('[data-field=name]').value === name, name); };
+  const openTrack = async name => {
+    // Rows far from the visible ones aren't there until the list is scrolled
+    for (let top = 0; !await row(name).count() && top < 1200; top += 200) {
+      await page.locator('#rows').evaluate((rows, top) => { rows.scrollTop = top; }, top);
+      await pause(100);
+    }
+    await row(name).click();
+    await page.waitForFunction(name => document.querySelector('[data-field=name]').value === name, name);
+  };
   const ok = name => console.log('ok    ' + name);
 
   assert.equal(await page.locator('#count').innerText(), '40 tracks');
