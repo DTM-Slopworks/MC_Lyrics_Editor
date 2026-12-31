@@ -1,7 +1,8 @@
 // Talks to the plugin. Every call is answered, in order, by HostApi.cs.
 const waiting = new Map();
 const listeners = new Map();
-let lastId = 0;
+// Doesn't start at 0, because answers meant for a page that failed can still arrive
+let lastId = Date.now();
 
 chrome.webview.addEventListener('message', ({ data }) => {
   if (data.event) {

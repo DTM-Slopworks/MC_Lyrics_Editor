@@ -55,6 +55,14 @@ namespace LyricsEditor
             }
         }
 
+        /// <summary>For when the browser has failed. This can't be used afterwards.</summary>
+        public void Close()
+        {
+            open = false;
+            view?.Dispose();
+            view = null;
+        }
+
         private Rectangle bounds;
 
         private void Place()
