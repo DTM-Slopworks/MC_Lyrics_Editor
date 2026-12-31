@@ -118,7 +118,7 @@ const FLAT = '#tools button:not(.primary)';
 const PLAIN = '.menuList button, #columns button, #rating button, .result > button, nav button';
 const BUTTON = `button:not(${FLAT}, ${PLAIN})`;
 const INPUT = 'input:not([type=checkbox], [type=radio], [type=color], [type=file])';
-const LISTS = '#listPane, #dock, #lyrics, #spelling, .menuList, #message, .sites, fieldset textarea';
+const LISTS = '#listBox, #dock, #lyrics, #spelling, .menuList, #message, .sites, fieldset textarea';
 
 /** @param skin the pictures from SkinFiles.cs, or null for only the colors in theme */
 export async function applySkin(skin, theme) {

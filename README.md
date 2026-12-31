@@ -79,14 +79,14 @@ A button with an arrow beside it has a menu, and repeats your last choice when y
 
 ## Work on many tracks at once
 
-The **Whole list** menu works on **every track shown in the list**, so narrow the list down first with the filter box, or with **Without lyrics** or **With lyrics**.
+The **Batch** menu above the track list works on **every track shown in the list**, so narrow the list down first with the filter box, or with **Without lyrics** or **With lyrics**.
 
 - **Auto correct all** cleans up every track, without the spelling check.
 - **Find missing lyrics** looks up the tracks that have none. It saves lyrics only when the recording matches, so it can leave some empty.
 - **Set all to "[Instrumental]"** replaces all their lyrics.
 - **Clear all lyrics** removes them.
 
-These save right away, but each asks first. To put the lyrics back, press **Undo all** in the message that follows, or choose **Whole list > Undo all** later. **Do it before you refresh, switch playlists, change Options or close Media Center**, because loading the list again ends the undo. Only the last change can be undone, so try a short playlist first.
+These save right away, but each asks first. To put the lyrics back, press **Undo all** in the message that follows, or choose **Batch > Undo all** later. **Do it before you refresh, switch playlists, change Options or close Media Center**, because loading the list again ends the undo. Only the last change can be undone, so try a short playlist first.
 
 ## More things it can do
 
