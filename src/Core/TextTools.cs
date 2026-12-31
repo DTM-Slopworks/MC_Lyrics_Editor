@@ -24,13 +24,14 @@ namespace LyricsEditor
         }
 
         /// <summary>Applies a tool by the name the interface knows it by.</summary>
-        public static string Apply(string tool, string text, Settings settings)
+        /// <param name="names">What sentence case looks up names in</param>
+        public static string Apply(string tool, string text, Settings settings, Names names)
         {
             text = FixLineBreaks(text);
             switch (tool)
             {
-                case "autoCorrect": return AutoCorrect(text, settings);
-                case "sentenceCase": return SentenceCase(text, settings.AlwaysCapitalize);
+                case "autoCorrect": return AutoCorrect(text, settings, names);
+                case "sentenceCase": return SentenceCase(text, settings.AlwaysCapitalize, names);
                 case "titleCase": return TitleCase(text);
                 case "upperCase": return text.ToUpper();
                 case "lowerCase": return text.ToLower();
@@ -53,14 +54,14 @@ namespace LyricsEditor
             }
         }
 
-        public static string AutoCorrect(string text, Settings settings)
+        public static string AutoCorrect(string text, Settings settings, Names names)
         {
             //Without this option, a file's unusual line breaks are only changed if a tool below has to
             if (settings.FixLineBreaks) text = FixLineBreaks(text);
             if (settings.FixQuotes) text = FixQuotes(text);
-            if (settings.CleanSpacing) text = Apply(settings.SpacingMethod, text, settings);
-            if (settings.FixCapitalization) text = Apply(settings.CapitalizationMethod, text, settings);
-            if (settings.ChangeIndentation) text = Apply(settings.IndentationMethod, text, settings);
+            if (settings.CleanSpacing) text = Apply(settings.SpacingMethod, text, settings, names);
+            if (settings.FixCapitalization) text = Apply(settings.CapitalizationMethod, text, settings, names);
+            if (settings.ChangeIndentation) text = Apply(settings.IndentationMethod, text, settings, names);
             if (settings.AddHeader) text = AddHeader(text, settings.Header);
             if (settings.AddFooter) text = AddFooter(text, settings.Footer);
             if (settings.StripBrackets) text = StripBrackets(text, settings.StripSquare, settings.StripCurly, settings.StripRound);
@@ -83,11 +84,12 @@ namespace LyricsEditor
         }
 
         /// <summary>
-        /// Lowercases everything, then capitalizes the first letter of each line and of whatever
-        /// follows the end of a sentence, a bracket or a quote. Last come the words the user always
-        /// wants written one way.
+        /// Capitalizes the first letter of each line and of whatever follows the end of a sentence, a
+        /// bracket or a quote. Other capitals stay if the lyrics seem to use them only for names. If not,
+        /// as in lyrics that are ALL CAPS or Title Case, everything else is lowercased and names are looked
+        /// up. Last come the words the user always wants written one way.
         /// </summary>
-        public static string SentenceCase(string text, IEnumerable<string> alwaysCapitalize)
+        public static string SentenceCase(string text, IEnumerable<string> alwaysCapitalize, Names names)
         {
             if (string.IsNullOrEmpty(text))
                 return "";
@@ -96,9 +98,10 @@ namespace LyricsEditor
             const string skipped = " \"\u201c'\u2018-([{";
 
             char[] letters = text.ToLower().ToCharArray();
+            HashSet<int> starts = new HashSet<int>();
             int first = Array.FindIndex(letters, char.IsLetter);
             if (first >= 0)
-                letters[first] = char.ToUpper(letters[first]);
+                starts.Add(first);
 
             for (int i = 0; i < letters.Length - 1; i++)
             {
@@ -107,10 +110,67 @@ namespace LyricsEditor
                 int next = i + 1;
                 while (next < letters.Length - 1 && skipped.IndexOf(letters[next]) >= 0)
                     next++;
-                letters[next] = char.ToUpper(letters[next]);
+                starts.Add(next);
             }
 
+            //Capitals that a sentence doesn't need, by line
+            var lines = Regex.Matches(text, "[^\r\n]+").Cast<Match>().Select(line =>
+            {
+                List<Match> words = Word.Matches(line.Value).Cast<Match>().ToList();
+                List<Match> inside = words.Where(w => !starts.Contains(line.Index + w.Index) && !IsI(w.Value)).ToList();
+                List<Match> longWords = inside.Where(w => w.Length > 3).ToList();
+                return new
+                {
+                    line.Index, line.Length, Words = words,
+                    Inside = inside.Count, Capitals = inside.Count(StartsUpper), Long = longWords.Count, LongCapitals = longWords.Count(StartsUpper)
+                };
+            }).ToList();
+            int all = lines.Sum(l => l.Inside), capitals = lines.Sum(l => l.Capitals);
+            int longer = lines.Sum(l => l.Long), longerCapitals = lines.Sum(l => l.LongCapitals);
+            //Even German, which capitalizes every noun, stays under this. Title Case doesn't, at least in the longer words.
+            bool helpful = capitals > 0 && capitals < all * .6 && longerCapitals <= longer * .6;
+
+            var lookUp = lines.ToList();
+            if (helpful)
+            {
+                //A line can still be shouted, or be a title
+                lookUp = lines.Where(l => l.Inside >= 3 && l.Capitals == l.Inside).ToList();
+                foreach (var line in lines.Except(lookUp))
+                    foreach (Match word in line.Words)
+                        text.CopyTo(line.Index + word.Index, letters, line.Index + word.Index, word.Length);
+            }
+
+            if (names != null)
+            {
+                Dictionary<string, string> found = names.Find(lookUp.SelectMany(l => l.Words).Select(w => WithoutEnding(w.Value.ToLower())));
+                foreach (var line in lookUp)
+                {
+                    foreach (Match word in line.Words)
+                    {
+                        string name;
+                        if (found.TryGetValue(WithoutEnding(word.Value.ToLower()), out name))
+                            name.CopyTo(0, letters, line.Index + word.Index, name.Length);
+                    }
+                    Names.CapitalizeBuiltIn(new string(letters, line.Index, line.Length)).CopyTo(0, letters, line.Index, line.Length);
+                }
+            }
+
+            foreach (int start in starts)
+                //Not "iPhone"
+                if (start + 1 >= letters.Length || !char.IsUpper(letters[start + 1]))
+                    letters[start] = char.ToUpper(letters[start]);
             return CapitalizeWords(new string(letters), alwaysCapitalize);
+        }
+
+        private static readonly Regex Word = new Regex(@"(?<!\w)\p{L}[\w'\u2019]*");
+
+        private static bool StartsUpper(Match word) { return char.IsUpper(word.Value[0]); }
+        private static bool IsI(string word) { return Regex.IsMatch(word, "^[Ii](?!\\w)"); }
+
+        /// <summary>Leaves off "'s", so that "london's" is found too. A straight apostrophe is what spelling checkers know.</summary>
+        private static string WithoutEnding(string word)
+        {
+            return Regex.Replace(word.Replace('\u2019', '\''), "'s$|'+$", "");
         }
 
         private static string CapitalizeWords(string text, IEnumerable<string> words)
