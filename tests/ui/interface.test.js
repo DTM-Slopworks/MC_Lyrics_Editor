@@ -238,7 +238,7 @@ test('colors go on the circles, not on the text', async () => {
   await button('Create the field').click();
   await button('The field exists').waitFor();
   await button('OK').click();
-  await page.locator('#legend').waitFor();
+  await page.locator('#listPane #legend').waitFor();
   assert.equal(await page.locator('#legend').innerText().then(text => text.replace(/\s+/g, ' ')), 'Has lyrics No lyrics Edited in Lyrics Editor');
 
   // The list is loaded again after the options change, so a row can be replaced while it is being looked at
