@@ -100,7 +100,7 @@ These save right away, but each asks first. To put the lyrics back, press **Undo
 
 ## More things it can do
 
-- **Listen while you edit.** **Preview track** plays the open track, and **Return to Playing Now** goes back to what was playing.
+- **Listen while you edit.** **Preview track** plays the open track, and **Resume Playing Now** goes back to what was playing.
 - **Fix the track's details.** Edit the name, artist, album and rating on the right. You can add up to six more Media Center fields under **Options > Fields and files**.
 - **Look tracks up by itself.** Turn on **Options > Finding lyrics > Look up tracks without lyrics as soon as I open them**.
 - **Color the track list** by which tracks have lyrics, under **Options > Colors and status**.
