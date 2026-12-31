@@ -35,7 +35,10 @@ h2 { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
 #topbar { display: flex; align-items: center; gap: 6px; padding: 8px; }
 #playlist { width: 280px; }
 #filter { width: 170px; }
-#legend { display: flex; gap: 12px; margin-left: 10px; white-space: nowrap; }
+/* Under the track list */
+#legend { display: flex; flex-wrap: wrap; gap: 2px 12px; padding: 6px 8px 0; white-space: nowrap; }
+#legend > span { display: flex; align-items: center; gap: 5px; }
+#legend .dot { margin: 0; }
 
 main { position: relative; flex: 1; display: flex; min-height: 0; padding: 0 8px 8px; }
 #listPane { width: 340px; flex: none; display: flex; flex-direction: column; min-width: 0; }
@@ -60,6 +63,7 @@ main { position: relative; flex: 1; display: flex; min-height: 0; padding: 0 8px
 .row.current { background: var(--accent); color: var(--accentText); }
 .dot { width: 9px; height: 9px; margin: 8.5px auto; padding: 0 !important; border: 1.5px solid currentColor; border-radius: 50%; opacity: .8; }
 .dot.has { background: currentColor; }
+.dot.colored { opacity: 1; }
 .empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 20px; color: var(--muted); }
 
 #editorPane { flex: 1 1 340px; min-width: 300px; display: flex; flex-direction: column; }
@@ -142,7 +146,7 @@ fieldset:first-child legend { padding-bottom: 6px; }
 .option.sub { margin-left: 24px; }
 .hint { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
 .option.inline { display: flex; align-items: center; gap: 8px; }
-.option.inline > span { flex: 0 0 130px; }
+.option.inline > span { flex: 0 0 160px; }
 fieldset textarea { width: 100%; padding: 6px 8px; user-select: text; }
 .sites { border: 1px solid var(--border); border-radius: 4px; background: var(--surface); margin-bottom: 8px; }
 .sites div { display: flex; gap: 4px; align-items: center; padding: 4px 6px 4px 10px; }

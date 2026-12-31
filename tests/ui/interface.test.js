@@ -160,17 +160,17 @@ test('the whole list can be changed and put back', async () => {
   assert.match(await page.locator('dialog[open]').innerText(), /60 tracks/);
   await button('Clear', page.locator('dialog[open]')).click();
   await message('40 changed, 20 left as they were.');
-  assert.equal(await page.locator('.dot.has').count(), 0);
+  assert.equal(await page.locator('.row .dot.has').count(), 0);
   await button('Undo all').click();
   await message('40 changed');
-  assert.ok(await page.locator('.dot.has').count() > 0);
+  assert.ok(await page.locator('.row .dot.has').count() > 0);
 });
 
 test('a change to the whole list can still be undone after its message is gone', async () => {
   const undoItem = async () => { await page.locator('#listActions').click(); return menu('Undo all'); };
   assert.ok(await (await undoItem()).isDisabled());
   await page.keyboard.press('Escape');
-  const had = await page.locator('.dot.has').count();
+  const had = await page.locator('.row .dot.has').count();
 
   const clear = async () => {
     await page.locator('#listActions').click();
@@ -187,7 +187,7 @@ test('a change to the whole list can still be undone after its message is gone',
   assert.match(await page.locator('dialog[open]').innerText(), /Undo "Clear all lyrics" for 40 tracks\?/);
   await button('Undo all', page.locator('dialog[open]')).click();
   await message('40 changed');
-  assert.equal(await page.locator('.dot.has').count(), had);
+  assert.equal(await page.locator('.row .dot.has').count(), had);
   assert.ok(await (await undoItem()).isDisabled());
   await page.keyboard.press('Escape');
 
@@ -230,6 +230,42 @@ test('a lyrics site opens beside the lyrics', async () => {
   assert.ok(await page.locator('#dock').isHidden());
 });
 
+test('colors go on the circles, not on the text', async () => {
+  await page.locator('#options').click();
+  await page.getByRole('tab', { name: 'Colors and status' }).click();
+  await page.getByLabel('Color the circles').check();
+  await page.getByLabel('Record when I update').check();
+  await button('Create the field').click();
+  await button('The field exists').waitFor();
+  await button('OK').click();
+  await page.locator('#listPane #legend').waitFor();
+  assert.equal(await page.locator('#legend').innerText().then(text => text.replace(/\s+/g, ' ')), 'Has lyrics No lyrics Edited in Lyrics Editor');
+
+  // The list is loaded again after the options change, so a row can be replaced while it is being looked at
+  const colored = async (locator, color) => {
+    let found;
+    for (let tries = 0; tries < 50 && found !== color; tries++, await page.waitForTimeout(50)) found = await locator.evaluate(element => getComputedStyle(element).color);
+    assert.equal(found, color);
+  };
+  const plain = await page.locator('#rows').evaluate(element => getComputedStyle(element).color);
+  const has = page.locator('.row:not(.current):has(.dot.has)').first(), none = page.locator('.row:not(.current):has(.dot:not(.has))').first();
+  await colored(has.locator('.dot'), 'rgb(76, 175, 80)');
+  await colored(none.locator('.dot'), 'rgb(229, 115, 115)');
+  for (const row of [has, none]) await colored(row, plain);
+
+  await openTrack(false);
+  const id = await page.locator('.row.current').getAttribute('id');
+  await page.locator('#lyrics').fill('New words');
+  await button('Save').click();
+  await page.locator('.row.current .dot.has').waitFor();
+  await page.locator('.row:not(.current)').first().click();
+  const edited = page.locator(`#${id}:not(.current)`);
+  await edited.waitFor();
+  await colored(edited.locator('.dot'), 'rgb(100, 181, 246)');
+  await colored(edited, plain);
+  assert.ok(await edited.getByLabel('Has lyrics, edited in Lyrics Editor').isVisible());
+});
+
 test('options are saved and used', async () => {
   await openTrack();
   await page.locator('#options').click();
@@ -237,7 +273,7 @@ test('options are saved and used', async () => {
   await page.getByLabel('Field 1').selectOption('Composer');
   await page.getByLabel('Ask before saving').check();
   await page.getByRole('tab', { name: 'Colors and status' }).click();
-  await page.getByLabel('Color the track list').check();
+  await page.getByLabel('Color the circles').check();
   await page.getByLabel('Record when I update').check();
   await button('Create the field').click();
   await button('The field exists').waitFor();

@@ -103,7 +103,7 @@ These save right away, but each asks first. To put the lyrics back, press **Undo
 - **Listen while you edit.** **Preview track** plays the open track, and **Resume Playing Now** goes back to what was playing.
 - **Fix the track's details.** Edit the name, artist, album and rating on the right. You can add up to six more Media Center fields under **Options > Fields and files**.
 - **Look tracks up by itself.** Turn on **Options > Finding lyrics > Look up tracks without lyrics as soon as I open them**.
-- **Color the track list** by which tracks have lyrics, under **Options > Colors and status**.
+- **Color the circles in the track list**, under **Options > Colors and status**, to see at a glance which tracks have lyrics, which don't, and which you've edited in Lyrics Editor. What the colors mean is shown under the list.
 - **Keep track of what you've done.** Under **Options > Colors and status**, press **Create the field** and turn on **Record when I update lyrics**. You can then hide finished tracks under **Fields and files**.
 - **Match Media Center's skin.** It does so by itself. If the skin's pictures don't look right, choose **Use skin colors** under **Options > Colors and status**.
 
