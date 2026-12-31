@@ -37,9 +37,9 @@ Close Media Center, then uninstall **Lyrics Editor** from the list of installed 
 2. Click a track in the list. A filled dot means it has lyrics, and an empty one means it doesn't.
 3. Type or paste lyrics, or press **Find lyrics** on the right.
 4. Press **Auto correct** to tidy them up.
-5. Press the **→** button. It saves the track and opens the next one.
+5. Press **Next**. It saves the track and opens the next one.
 
-**Changes are saved when you move to another track or leave Lyrics Editor**, not only when you press **Save** or Ctrl+S. If you'd rather be asked first, turn on **Options > Fields and files > Ask before saving when I change track**. To drop your changes instead, open the menu beside **→** and choose **Next without saving**, or press **Reload from file** to stay on the track.
+**Changes are saved when you move to another track or leave Lyrics Editor**, not only when you press **Save** or Ctrl+S. If you'd rather be asked first, turn on **Options > Fields and files > Ask before saving when I change track**. To drop your changes instead, open the menu beside **Next** and choose **Next without saving**, or press **Reload from file** to stay on the track. **Options** is the gear in the lower right corner.
 
 ## Find lyrics
 

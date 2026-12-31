@@ -17,8 +17,6 @@
     <option value="with">With lyrics</option>
   </select>
   <span id="legend" hidden></span>
-  <span class="grow"></span>
-  <button id="options">Options</button>
 </header>
 
 <main>
@@ -31,6 +29,12 @@
       <div id="columns"></div>
       <div id="rows" tabindex="0" role="listbox" aria-label="Tracks"><div id="rowsInner"></div></div>
     </div>
+    <div id="listButtons">
+      <button id="preview" title="Play this track. Playing Now can be resumed afterwards.">Preview track</button>
+      <button id="return" title="Go back to what was playing before the preview" disabled>Resume Playing Now</button>
+      <span class="split"><button id="previous" title="Previous: save and go to the previous track">Previous</button><button id="previousMenu" class="menu" aria-label="More ways to go back" aria-haspopup="menu"></button></span>
+      <span class="split"><button id="next" title="Next: save and go to the next track">Next</button><button id="nextMenu" class="menu" aria-label="More ways to go on" aria-haspopup="menu"></button></span>
+    </div>
   </section>
   <div class="splitter" id="listSplitter" role="separator" aria-orientation="vertical" aria-label="Track list width"></div>
 
@@ -39,11 +43,6 @@
     <div id="textHolder"></div>
     <div id="spelling" hidden></div>
     <footer>
-      <button id="preview" title="Play this track. Playing Now can be resumed afterwards.">Preview track</button>
-      <button id="return" title="Go back to what was playing before the preview" disabled>Resume Playing Now</button>
-      <span class="grow"></span>
-      <span class="split"><button id="previous" aria-label="Previous" title="Previous: save and go to the previous track"></button><button id="previousMenu" class="menu" aria-label="More ways to go back" aria-haspopup="menu"></button></span>
-      <span class="split"><button id="next" aria-label="Next" title="Next: save and go to the next track"></button><button id="nextMenu" class="menu" aria-label="More ways to go on" aria-haspopup="menu"></button></span>
       <span class="grow"></span>
       <button id="reload" title="Go back to the lyrics saved in Media Center">Reload from file</button>
       <button id="save" class="primary" title="Ctrl+S">Save</button>
@@ -68,6 +67,8 @@
       <button id="addSite">Add a site…</button>
     </div>
   </aside>
+
+  <button id="options" class="tool" aria-label="Options"></button>
 </main>
 
 <div id="message" role="status" hidden></div>

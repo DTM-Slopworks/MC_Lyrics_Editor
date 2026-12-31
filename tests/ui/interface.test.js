@@ -290,6 +290,24 @@ test("the skin's pictures can be turned off and on", async () => {
   await page.waitForFunction(() => getComputedStyle(document.querySelector('#save')).borderImageSource !== 'none');
 });
 
+test('Options stays in the corner, clear of everything else', async () => {
+  const box = async id => page.locator(id).boundingBox();
+  for (const width of [1400, 1000]) {
+    await page.setViewportSize({ width, height: 700 });
+    await openTrack();
+    await button('Find lyrics').click();
+    await page.locator('.result').first().waitFor();
+    const gear = await box('#options'), side = await box(width > 1150 ? '#details' : '#dock');
+    assert.ok(gear.x + gear.width <= width && gear.y + gear.height <= 700);
+    assert.ok(side.y + side.height <= gear.y);
+    await button('Options').click();
+    await page.locator('#optionsDialog').waitFor();
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await page.locator('.row.current').waitFor();
+  }
+});
+
 test('says so when Media Center refuses a change', async () => {
   await open('tracks=1&locked=1');
   await page.locator('#lyrics').fill('New');

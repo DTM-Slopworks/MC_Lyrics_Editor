@@ -287,7 +287,9 @@ $('listActions').addEventListener('click', () => showMenu($('listActions'), [
 
 // Buttons
 
-for (const id of ['previous', 'next']) $(id).append(icon(id, 16));
+$('previous').prepend(icon('previous', 16));
+$('next').append(icon('next', 16));
+$('options').append(icon('options'));
 
 $('save').addEventListener('click', attempt(save));
 $('reload').addEventListener('click', attempt(async () => {
@@ -400,7 +402,7 @@ attempt(async () => {
   if (settings.interface.list) list.setLook(settings.interface.list);
   if (settings.interface.listWidth) $('listPane').style.width = settings.interface.listWidth + 'px';
   $('return').disabled = !start.previewing;
-  $('options').title = 'Lyrics Editor ' + start.version;
+  $('options').title = `Options (Lyrics Editor ${start.version})`;
   applySettings();
   showPlaylists();
   choosePlaylist(settings.rememberPlaylist ? settings.interface.playlist : 'Playing Now');
