@@ -81,8 +81,9 @@ export async function showOptions({ settings, statusField, page, remember, purge
 
     'Colors and status': () => {
       const color = (key, label) => row(label, make('input', { type: 'color', value: draft[key], oninput: event => { draft[key] = event.target.value; } }));
-      const use = check('useColors', 'Color the track list');
-      const colors = [color('hasLyricsColor', 'Has lyrics'), color('noLyricsColor', 'No lyrics'), color('updatedLyricsColor', 'Lyrics updated'), check('showLegend', 'Show what the colors mean')];
+      const use = check('useColors', 'Color the circles in the track list');
+      const colors = [color('hasLyricsColor', 'Has lyrics'), color('noLyricsColor', 'No lyrics'), color('updatedLyricsColor', 'Edited in Lyrics Editor'),
+        hint('The last color needs “Record when I update lyrics”, below.'), check('showLegend', 'Show what the colors mean')];
       disableWith(use.querySelector('input'), colors);
       const create = make('button', { type: 'button', textContent: hasStatusField ? 'The field exists' : 'Create the field', disabled: hasStatusField, onclick: attempt(async () => {
         hasStatusField = await call('createStatusField');

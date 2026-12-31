@@ -351,13 +351,13 @@ function applySettings() {
   list.tooltips = settings.showTooltips;
   list.colors = settings.useColors ? { has: settings.hasLyricsColor, none: settings.noLyricsColor, updated: settings.updatedLyricsColor } : null;
   list.draw();
-  const legend = [['Has lyrics', settings.hasLyricsColor], ['No lyrics', settings.noLyricsColor]];
-  if (settings.saveStatus && statusField && !settings.hideUpdated) legend.push(['Lyrics updated', settings.updatedLyricsColor]);
+  const legend = [['Has lyrics', settings.hasLyricsColor, 'dot has colored'], ['No lyrics', settings.noLyricsColor, 'dot colored']];
+  if (settings.saveStatus && statusField && !settings.hideUpdated) legend.push(['Edited in Lyrics Editor', settings.updatedLyricsColor, 'dot has colored']);
   $('legend').hidden = !(settings.useColors && settings.showLegend);
-  $('legend').replaceChildren(...legend.map(([label, color]) => {
-    const item = make('span', { textContent: label });
-    item.style.color = color;
-    return item;
+  $('legend').replaceChildren(...legend.map(([label, color, className]) => {
+    const dot = make('span', { className });
+    dot.style.color = color;
+    return make('span', {}, dot, label);
   }));
   showSites();
   box.updateButtons();
