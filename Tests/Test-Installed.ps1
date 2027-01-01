@@ -197,9 +197,9 @@ $hasLyrics = $list.Items[5].ForeColor.ToArgb()
 Call 'btnSave_Click' @($null, $null) | Out-Null
 Check 'Save updates the color in the list' ($list.Items[5].SubItems[0].ForeColor.ToArgb() -ne $hasLyrics) $true
 Check 'uses the skin colors' $list.BackColor.Name 'ff22222d'
-function Get-Places { ('tlsTools', 'tlsLyricEdit', 'btnPrevNoSave', 'grpFileList', 'grpNavigation', 'grpSearch', 'grpCustom', 'grpMisc' | ForEach-Object { $b = (Get-Field $_).Bounds; "$_ $($b.X),$($b.Y)" }) -join ' ' }
+function Get-Places { ('tlsTools', 'tlsLyricEdit', 'btnPrevNoSave', 'grpFileList', 'grpNavigation', 'grpSearch', 'grpCustom', 'grpMisc', 'pnlMain', 'statusBar' | ForEach-Object { $b = (Get-Field $_).Bounds; "$_ $($b.X),$($b.Y)" + $(if ($_ -in 'pnlMain', 'statusBar') { ",$($b.Width),$($b.Height)" }) }) -join ' ' }
 Test-Fit 760 570
-Check 'everything is where it was in 2.14' (Get-Places) 'tlsTools 3,41 tlsLyricEdit 3,16 btnPrevNoSave 132,15 grpFileList 9,66 grpNavigation 9,461 grpSearch 556,3 grpCustom 556,264 grpMisc 556,492'
+Check 'everything is where it was in 2.14' (Get-Places) 'tlsTools 3,41 tlsLyricEdit 3,16 btnPrevNoSave 132,15 grpFileList 9,66 grpNavigation 9,461 grpSearch 556,3 grpCustom 556,264 grpMisc 556,492 pnlMain 0,0,760,548 statusBar 0,548,760,22'
 Check 'the list says how many files it has' (Get-Field 'grpFileList').Text 'File List (42 files)'
 Save-Picture 'dark-small'
 Test-Fit 1624 950
