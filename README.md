@@ -20,4 +20,4 @@ Run the setup again after upgrading to a new major version of Media Center, beca
 
 Open `MC_Lyrics_Editor.sln` in Visual Studio with the .NET Framework 4.8 targeting pack and build **Release**. Then compile `Installer\LyricsEditor.iss` with [Inno Setup](https://jrsoftware.org/isinfo.php) 6.3 or later. Media Center doesn't need to be installed.
 
-Every merge into `version-2` builds the installer, tests it and drafts a release with the notes in `Installer/release-notes.md`. Publish the draft on the releases page, without making it the latest release, because that is version 3. Releases of the same version are numbered 2.15, 2.15.1, 2.15.2 and so on. To start a new version, change `AssemblyVersion` in `MC_Lyrics_Editor_Project/Properties/AssemblyInfo.cs`.
+Every merge into `v2` builds the installer, tests it and drafts a release with the notes in `Installer/release-notes.md`. Publish the draft on the releases page, without making it the latest release, because that is version 3. Releases of the same version are numbered 2.15, 2.15.1, 2.15.2 and so on. To start a new version, change `AssemblyVersion` in `MC_Lyrics_Editor_Project/Properties/AssemblyInfo.cs`.

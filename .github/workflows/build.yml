@@ -1,7 +1,7 @@
 name: Build installer
 
 on:
-  # Includes merges into version-2. Tags are left out, because their commit has already been built.
+  # Includes merges into v2. Tags are left out, because their commit has already been built.
   push:
     branches: ['**']
   workflow_dispatch:
@@ -9,9 +9,9 @@ on:
 permissions:
   contents: read
 
-# Builds of version-2 wait for each other, so that two of them can't pick the same version
+# Builds of v2 wait for each other, so that two of them can't pick the same version
 concurrency:
-  group: ${{ github.ref == 'refs/heads/version-2' && 'version-2' || github.run_id }}
+  group: ${{ github.ref == 'refs/heads/v2' && 'v2' || github.run_id }}
 
 jobs:
   build:
@@ -38,7 +38,7 @@ jobs:
           $next = if ($last.Count) { $last.Maximum + 1 } else { 0 }
           $version = if ($next) { "$base.$next" } else { $base }
           # Test builds of other branches end in the number of their run
-          $run = if ($env:GITHUB_REF -eq 'refs/heads/version-2') { 0 } else { $env:GITHUB_RUN_NUMBER }
+          $run = if ($env:GITHUB_REF -eq 'refs/heads/v2') { 0 } else { $env:GITHUB_RUN_NUMBER }
           $new = $text -replace '(?m)^(\[assembly: AssemblyFileVersion \( ")[^"]*', "`${1}$base.$next.$run"
           if ($new -eq $text -and $text -notmatch [regex]::Escape("AssemblyFileVersion ( `"$base.$next.$run`"")) { throw "File version not set in $file" }
           Set-Content $file $new -NoNewline
@@ -123,7 +123,7 @@ jobs:
           path: screenshots
 
   release:
-    if: github.ref == 'refs/heads/version-2'
+    if: github.ref == 'refs/heads/v2'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 5
