@@ -171,6 +171,8 @@ namespace MC_Lyrics_Editor
             private string curAction;
             private string prevAction;
             private bool opening;
+            //Save the line breaks even if nothing else changed
+            private bool fixLineBreaks;
 
             #endregion
 
@@ -707,7 +709,8 @@ namespace MC_Lyrics_Editor
                 InitializeComponent();
                 hostBack = this.BackColor;
                 hostText = this.ForeColor;
-                BuildLayout();
+                ScaleLayout();
+                SetUpFileList();
                 ApplyTheme();
             }
             catch (Exception e)
@@ -777,13 +780,13 @@ namespace MC_Lyrics_Editor
             tltpLyricsEditor.SetToolTip(btnReturn, "Continue previous Playing Now");
             tltpLyricsEditor.SetToolTip(btnNext, "Move to next track and save changes");
             tltpLyricsEditor.SetToolTip(btnPrevious, "Move to previous track and save changes");
-            tltpLyricsEditor.SetToolTip(btnNextNoSave, "Move to next track without saving");
-            tltpLyricsEditor.SetToolTip(btnPrevNoSave, "Move to previous track without saving");
+            tltpLyricsEditor.SetToolTip(btnNextNoSave, "Move to next track and discard changes");
+            tltpLyricsEditor.SetToolTip(btnPrevNoSave, "Move to previous track and discard changes");
             tltpLyricsEditor.SetToolTip(btnCopyArtist, "Copy current track Artist to clipboard");
             tltpLyricsEditor.SetToolTip(btnCopyName, "Copy current track Name to clipboard");
             tltpLyricsEditor.SetToolTip(btnCopyAlbum, "Copy current track Album to clipboard");
             tltpLyricsEditor.SetToolTip(btnCopyArtistName, "Copy current track Artist and Name to clipboard");
-            tltpLyricsEditor.SetToolTip(btnSearch, "Search for this track on the currently selected search site");
+            tltpLyricsEditor.SetToolTip(btnSearch, "Search for this track on the currently selected search site.\n\nRight click to choose search site");
             tltpLyricsEditor.SetToolTip(btnOptions, "Change options");
         }
 
@@ -875,9 +878,9 @@ namespace MC_Lyrics_Editor
 
             //Call PopulateList to add the list of files to our ListView
             PopulateList(filesReference, ref lstvFileList);
-            //Now we call UpdateFileCount and pass it FileCount
+            //Now we call UpdateGroupFileListCount and pass it FileCount
             //so it can update the file count on the GroupBox
-            UpdateFileCount(lblFileCount, fileCount);
+            UpdateGroupFileListCount(ref grpFileList, fileCount);
 
             SetButtons(lstvFileList);
 
@@ -1204,16 +1207,17 @@ namespace MC_Lyrics_Editor
             }
         }
 
-        private void UpdateFileCount(Label label, int numberFiles)
+        private void UpdateGroupFileListCount(ref GroupBox group, int numberFiles)
         {
             /*
-             * Method that sets the text of a Label to indicate how many files are listed.
+             * Method that sets the text of a GroupBox to indicate how many files are listed
+             * in a ListView or ListBox that resides within the GroupBox.
              * 
-             * Takes a Label and an integer representing the number of files.
+             * Takes a reference to a GroupBox and an integer representing the number of files.
              * Returns nothing.
              */
 
-            //MessageBox.Show("DEBUG: Entering UpdateFileCount");
+            //MessageBox.Show("DEBUG: Entering UpdateGroupFileListCount");
 
             //A string variable that we'll use to format the word "file" correctly depending on
             //whether or not there are more than file in the list
@@ -1225,10 +1229,10 @@ namespace MC_Lyrics_Editor
             else
                 fileOrFiles = "files";
 
-            //Update the text for the label so the user can see a count of the number of files
-            label.Text = numberFiles.ToString() + " " + fileOrFiles;
+            //Update the text for the group box so the user can see a count of the number of files
+            group.Text = "File List (" + numberFiles.ToString() + " " + fileOrFiles + ")";
 
-            //MessageBox.Show("DEBUG: Leaving UpdateFileCount");
+            //MessageBox.Show("DEBUG: Leaving UpdateGroupFileListCount");
         }
 
         private void PopulateFields(IMJFileAutomation file)
@@ -1243,6 +1247,13 @@ namespace MC_Lyrics_Editor
 
             //MessageBox.Show("DEBUG: Entering PopulateFields");
 
+            //Define a string that'll contain the Artist and Name of the file
+            //This will be used on the btnCopyArtistName button
+            string artistNameString = file.Artist + " - \r\n" + file.Name;
+            //If there are any "&" characters in the Artist or Name field, they'll need to
+            //be replaced with "&&" in order to show up properly on the button
+            artistNameString = artistNameString.Replace("&", "&&");
+
             opening = true;
 
             //Now let's fill in the textbox controls on the form with the field data
@@ -1255,7 +1266,7 @@ namespace MC_Lyrics_Editor
             txtName.Text = file.Name;
             tltpLyricsEditor.SetToolTip(txtName, txtName.Text);
 
-            txtLyricsEditor.Text = file.Lyrics;
+            ShowLyrics(file);
 
             opening = false;
 
@@ -1274,6 +1285,9 @@ namespace MC_Lyrics_Editor
 
             strRating.Stars = file.Rating;
 
+            //Now give btnCopyArtistName it's text
+            btnCopyArtistName.Text = artistNameString;
+
             if (file.Get("LTEStatus", true) != "")
             {
                 string updatedOn = file.Get("LTEStatus", true).Replace("Lyrics Updated on ", "");
@@ -1285,6 +1299,20 @@ namespace MC_Lyrics_Editor
             BeginUndoBuffer(txtLyricsEditor.Text, btnUndo, btnRedo);
 
             //MessageBox.Show("DEBUG: Leaving PopulateFields");
+        }
+
+        private void ShowLyrics(IMJFileAutomation file)
+        {
+            //A text box only shows Windows' own line breaks, and files can have any kind
+            txtLyricsEditor.Text = FixLineFeeds(file.Lyrics);
+            fixLineBreaks = false;
+        }
+
+        private bool LyricsChanged(IMJFileAutomation file)
+        {
+            //Other kinds of line breaks in the file aren't a change, unless the user asked to fix them
+            string lyrics = file.Lyrics ?? "";
+            return (fixLineBreaks ? lyrics : FixLineFeeds(lyrics)) != txtLyricsEditor.Text;
         }
 
         private void ClearFields()
@@ -1303,6 +1331,8 @@ namespace MC_Lyrics_Editor
             txtAlbum.Text = "";
             txtName.Text = "";
             txtLyricsEditor.Text = "";
+            btnCopyArtistName.Text = "";
+            fixLineBreaks = false;
 
             txtCustom1.Text = "";
             txtCustom2.Text = "";
@@ -1659,7 +1689,6 @@ namespace MC_Lyrics_Editor
                 row.SubItems[i].ForeColor = updated.SubItems[i].ForeColor;
             }
             row.ToolTipText = updated.ToolTipText;
-            row.Tag = null;
             list.Invalidate();
 
             //MessageBox.Show("DEBUG: Leaving RepaintFile");
@@ -1676,8 +1705,8 @@ namespace MC_Lyrics_Editor
                 ModifyRegistry leRegistry = new ModifyRegistry();
                 leRegistry.SubKey = "Software\\J. River\\Media Jukebox\\Plugins\\Interface\\Lyrics Editor\\Options";
 
-                ColumnHeader first = this.artistColumn.DisplayIndex == 0 ? this.artistColumn : this.nameColumn;
-                leRegistry.Write("FirstColumnWidth", first.Width.ToString());
+                leRegistry.Write("NameColumnWidth", this.nameColumn.Width.ToString());
+                leRegistry.Write("ArtistColumnWidth", this.artistColumn.Width.ToString());
             }
 
             //MessageBox.Show("DEBUG: Leaving lstvFileList_ColumnWidthChanged");
@@ -2035,7 +2064,7 @@ namespace MC_Lyrics_Editor
         private void btnReloadLyrics_Click(object sender, EventArgs e)
         {
             curAction = "Reload";
-            txtLyricsEditor.Text = fileReference.Lyrics;
+            ShowLyrics(fileReference);
         }
 
         private void ctxtLyricsEdit_Opening(object sender, CancelEventArgs e)
@@ -2180,6 +2209,7 @@ namespace MC_Lyrics_Editor
         private void btnAutoCorrect_Click(object sender, EventArgs e)
         {
             curAction = "AutoCorrect";
+            fixLineBreaks = fixLineBreaks || _fixLF;
             txtLyricsEditor.Text = AutoCorrect(txtLyricsEditor.Text);
         }
 
@@ -2246,7 +2276,7 @@ namespace MC_Lyrics_Editor
                     if (_filterUpdated)
                     {
                         int fileCount = GetList(cboPlaylists);
-                        UpdateFileCount(lblFileCount, fileCount);
+                        UpdateGroupFileListCount(ref grpFileList, fileCount);
                         PopulateList(filesReference, ref lstvFileList);
                     }
                     else
@@ -2403,6 +2433,7 @@ namespace MC_Lyrics_Editor
         private void btnFixLineFeeds_Click(object sender, EventArgs e)
         {
             curAction = "Fix Line Feeds";
+            fixLineBreaks = true;
 
             if (txtLyricsEditor.SelectionLength > 0)
             {
@@ -3009,7 +3040,7 @@ namespace MC_Lyrics_Editor
 
         private string FixLineFeeds(string testString)
         {
-            return Regex.Replace(testString, "\r\n|\r|\n", "\r\n");
+            return Regex.Replace(testString ?? "", "\r\n|\r|\n", "\r\n");
         }
 
         private string IncreaseIndent(string testString, int indent)
@@ -3353,7 +3384,6 @@ namespace MC_Lyrics_Editor
                 {
                     currentSearchProvider = _searchProviders[i];
                     btnSearch.Text = "Search " + currentSearchProvider.Name;
-                    ShowSite();
 
                     ModifyRegistry leRegistry = new ModifyRegistry();
                     leRegistry.SubKey = "Software\\J. River\\Media Jukebox\\Plugins\\Interface\\Lyrics Editor\\Options";
@@ -3394,7 +3424,7 @@ namespace MC_Lyrics_Editor
 
                 searchString = SearchProvider.AddUrlPrefix(searchString);
 
-                if (_useLyricsBrowser)
+                if (_useLyricsBrowser && !NeedsOwnBrowser(searchString))
                 {
                     if (!_browserOpen)
                     {
@@ -3423,9 +3453,15 @@ namespace MC_Lyrics_Editor
             //MessageBox.Show("DEBUG: Leaving btnGoogle_Click");
         }
 
+        //Google refuses to search in the lyrics browser, which is Internet Explorer underneath
+        public static bool NeedsOwnBrowser(string url)
+        {
+            return Regex.IsMatch(url, @"^https?://([^/]+\.)?google\.[a-z.]+(/|$)", RegexOptions.IgnoreCase);
+        }
+
         public void UpdateLyrics()
         {
-            txtLyricsEditor.Text = _newLyrics;
+            txtLyricsEditor.Text = FixLineFeeds(_newLyrics);
         }
 
         public static string HtmlEncode(string s)
@@ -3614,7 +3650,7 @@ namespace MC_Lyrics_Editor
 
         private bool FileChanged(IMJFileAutomation file)
         {
-            if (file.Lyrics != txtLyricsEditor.Text)
+            if (LyricsChanged(file))
                 return true;
             if (file.Artist != txtArtist.Text)
                 return true;
@@ -3645,7 +3681,7 @@ namespace MC_Lyrics_Editor
 
             if (_saveStatus && _statusFieldExists)
             {
-                if (file.Lyrics != txtLyricsEditor.Text)
+                if (LyricsChanged(file))
                 {
                     file.Set("LTEStatus", "Lyrics Updated on " + System.DateTime.Now.ToString());
                     fileChanged = true;
@@ -3655,14 +3691,16 @@ namespace MC_Lyrics_Editor
             }
             else
             {
-                if (file.Lyrics != txtLyricsEditor.Text)
+                if (LyricsChanged(file))
                 {
                     fileChanged = true;
                 }
                 else
                     fileChanged = false;
             }
-            file.Lyrics = txtLyricsEditor.Text;
+            if (fileChanged)
+                file.Lyrics = txtLyricsEditor.Text;
+            fixLineBreaks = false;
 
             if (file.Artist != txtArtist.Text)
             {
@@ -3734,11 +3772,17 @@ namespace MC_Lyrics_Editor
                 btnInstrumental.Enabled = false;
                 btnReloadLyrics.Enabled = false;
                 btnSpellCheck.Enabled = false;
+                lblCustom1.Enabled = false;
                 txtCustom1.Enabled = false;
+                lblCustom2.Enabled = false;
                 txtCustom2.Enabled = false;
+                lblCustom3.Enabled = false;
                 txtCustom3.Enabled = false;
+                lblCustom4.Enabled = false;
                 txtCustom4.Enabled = false;
+                lblCustom5.Enabled = false;
                 txtCustom5.Enabled = false;
+                lblCustom6.Enabled = false;
                 txtCustom6.Enabled = false;
             }
             else
@@ -3776,11 +3820,17 @@ namespace MC_Lyrics_Editor
                     btnInstrumental.Enabled = false;
                     btnReloadLyrics.Enabled = false;
                     btnSpellCheck.Enabled = false;
+                    lblCustom1.Enabled = false;
                     txtCustom1.Enabled = false;
+                    lblCustom2.Enabled = false;
                     txtCustom2.Enabled = false;
+                    lblCustom3.Enabled = false;
                     txtCustom3.Enabled = false;
+                    lblCustom4.Enabled = false;
                     txtCustom4.Enabled = false;
+                    lblCustom5.Enabled = false;
                     txtCustom5.Enabled = false;
+                    lblCustom6.Enabled = false;
                     txtCustom6.Enabled = false;
                 }
                 else
@@ -4011,6 +4061,7 @@ namespace MC_Lyrics_Editor
             GetAlwaysCapOptions();
 
             GetSearchProviders();
+            AddDefaultSite(leRegistry);
             currentSearchProvider = GetLastSearchProvider(leRegistry, _searchProviders);
 
             GetSortOptions(leRegistry);
@@ -4132,12 +4183,21 @@ namespace MC_Lyrics_Editor
 
         private void SetColumnWidths(ModifyRegistry regOptions)
         {
-            //Widths saved by older versions were for a much narrower list, so they aren't used.
-            //The right-hand column fills the space that is left.
-            ColumnHeader first = artistPosition > namePosition ? this.nameColumn : this.artistColumn;
-            string saved = regOptions.Read("FirstColumnWidth");
-            first.Width = saved != null ? int.Parse(saved) : Scaled(150);
+            //MessageBox.Show("DEBUG: Entering SetColumnWidths");
+
+            if (regOptions.Read("NameColumnWidth") != null)
+                this.nameColumn.Width = int.Parse(regOptions.Read("NameColumnWidth"));
+            else
+                this.nameColumn.Width = Scaled(110);
+
+            if (regOptions.Read("ArtistColumnWidth") != null)
+                this.artistColumn.Width = int.Parse(regOptions.Read("ArtistColumnWidth"));
+            else
+                this.artistColumn.Width = Scaled(90);
+
             FillLastColumn();
+
+            //MessageBox.Show("DEBUG: Leaving SetColumnWidths");
         }
 
         private void GetDictionaryOptions(ModifyRegistry regOptions)
@@ -4341,6 +4401,7 @@ namespace MC_Lyrics_Editor
         {
             if (_custom1 != "")
             {
+                lblCustom1.Enabled = true;
                 txtCustom1.Enabled = true;
                 lblCustom1.Text = _custom1;
                 txtCustom1.ReadOnly = _c1ReadOnly;
@@ -4348,12 +4409,14 @@ namespace MC_Lyrics_Editor
             else
             {
                 lblCustom1.Text = "Custom 1";
+                lblCustom1.Enabled = false;
                 txtCustom1.Text = "";
                 txtCustom1.Enabled = false;
             }
 
             if (_custom2 != "")
             {
+                lblCustom2.Enabled = true;
                 txtCustom2.Enabled = true;
                 lblCustom2.Text = _custom2;
                 txtCustom2.ReadOnly = _c2ReadOnly;
@@ -4361,12 +4424,14 @@ namespace MC_Lyrics_Editor
             else
             {
                 lblCustom2.Text = "Custom 2";
+                lblCustom2.Enabled = false;
                 txtCustom2.Text = "";
                 txtCustom2.Enabled = false;
             }
 
             if (_custom3 != "")
             {
+                lblCustom3.Enabled = true;
                 txtCustom3.Enabled = true;
                 lblCustom3.Text = _custom3;
                 txtCustom3.ReadOnly = _c3ReadOnly;
@@ -4374,12 +4439,14 @@ namespace MC_Lyrics_Editor
             else
             {
                 lblCustom3.Text = "Custom 3";
+                lblCustom3.Enabled = false;
                 txtCustom3.Text = "";
                 txtCustom3.Enabled = false;
             }
 
             if (_custom4 != "")
             {
+                lblCustom4.Enabled = true;
                 txtCustom4.Enabled = true;
                 lblCustom4.Text = _custom4;
                 txtCustom4.ReadOnly = _c4ReadOnly;
@@ -4387,12 +4454,14 @@ namespace MC_Lyrics_Editor
             else
             {
                 lblCustom4.Text = "Custom 4";
+                lblCustom4.Enabled = false;
                 txtCustom4.Text = "";
                 txtCustom4.Enabled = false;
             }
 
             if (_custom5 != "")
             {
+                lblCustom5.Enabled = true;
                 txtCustom5.Enabled = true;
                 lblCustom5.Text = _custom5;
                 txtCustom5.ReadOnly = _c5ReadOnly;
@@ -4400,12 +4469,14 @@ namespace MC_Lyrics_Editor
             else
             {
                 lblCustom5.Text = "Custom 5";
+                lblCustom5.Enabled = false;
                 txtCustom5.Text = "";
                 txtCustom5.Enabled = false;
             }
 
             if (_custom6 != "")
             {
+                lblCustom6.Enabled = true;
                 txtCustom6.Enabled = true;
                 lblCustom6.Text = _custom6;
                 txtCustom6.ReadOnly = _c6ReadOnly;
@@ -4413,6 +4484,7 @@ namespace MC_Lyrics_Editor
             else
             {
                 lblCustom6.Text = "Custom 6";
+                lblCustom6.Enabled = false;
                 txtCustom6.Text = "";
                 txtCustom6.Enabled = false;
             }
@@ -4424,7 +4496,6 @@ namespace MC_Lyrics_Editor
             ToggleLegend(_colorLegend);
             ToggleLastUpdated();
             PopulateCustomFields();
-            ShowCustomFields();
             DoStaticReadOnlyOptions();
             SetSearchProviders();
             mnuSetThisInstrumental.Text = "Set this file to \"" + _instrumental + "\"";
@@ -4500,7 +4571,7 @@ namespace MC_Lyrics_Editor
                 else
                     PopulateList(filesReference, ref lstvFileList);
 
-                UpdateFileCount(lblFileCount, fileCount);
+                UpdateGroupFileListCount(ref grpFileList, fileCount);
             }
 
             //MessageBox.Show("DEBUG: Leaving OptionsUpdated");
@@ -4508,11 +4579,55 @@ namespace MC_Lyrics_Editor
 
         private void ToggleLegend(bool showLegend)
         {
-            lblLyricsUpdated.Visible = showLegend && _statusColor && !_filterUpdated;
+            //MessageBox.Show("DEBUG: Entering ToggleLegend");
+
+            if (showLegend)
+            {
+                if (_useColors)
+                {
+                    if (_saveStatus && _statusFieldExists && !_filterUpdated)
+                    {
+                        lblHasLyrics.Visible = false;
+                        lblNoLyrics.Visible = false;
+                        lblHasLyrics.Location = new System.Drawing.Point(Scaled(6), Scaled(19));
+                        lblNoLyrics.Location = new System.Drawing.Point(Scaled(87), Scaled(19));
+                        lblHasLyrics.Visible = true;
+                        lblNoLyrics.Visible = true;
+                        lblLyricsUpdated.Visible = true;
+                        grpLegend.Visible = true;
+                        lstvFileList.Height = grpFileList.Height - Scaled(114);
+                    }
+                    else
+                    {
+                        lblHasLyrics.Visible = false;
+                        lblNoLyrics.Visible = false;
+                        lblLyricsUpdated.Visible = false;
+                        lblHasLyrics.Location = new System.Drawing.Point(Scaled(58), Scaled(19));
+                        lblNoLyrics.Location = new System.Drawing.Point(Scaled(138), Scaled(19));
+                        lblHasLyrics.Visible = true;
+                        lblNoLyrics.Visible = true;
+                        grpLegend.Visible = true;
+                        lstvFileList.Height = grpFileList.Height - Scaled(114);
+                    }
+                }
+                else
+                {
+                    lstvFileList.Height = ((btnPreview.Top - Scaled(6)) - lstvFileList.Top);
+                    grpLegend.Visible = false;
+                }
+            }
+            else
+            {
+                lstvFileList.Height = ((btnPreview.Top - Scaled(6)) - lstvFileList.Top);
+                grpLegend.Visible = false;
+            }
+
+            //MessageBox.Show("DEBUG: Leaving ToggleLegend");
         }
 
         private void ToggleLastUpdated()
         {
+            //The lyrics fill whatever space this leaves
             lblLastUpdated.Visible = _saveStatus;
         }
 
@@ -4582,6 +4697,29 @@ namespace MC_Lyrics_Editor
             Array.Sort(_searchProviders);
         }
 
+        private void AddDefaultSite(ModifyRegistry regOptions)
+        {
+            //Only once, so that sites the user deletes don't come back
+            if (regOptions.Read("DefaultSitesAdded") != null)
+                return;
+
+            SearchProvider google = Array.Find(_searchProviders, delegate(SearchProvider own) { return own.Name.Equals("Google", StringComparison.OrdinalIgnoreCase); });
+            if (google == null)
+            {
+                google = new SearchProvider("Google", "https://www.google.com/search?q=[Artist]+-+[Name]+lyrics");
+                AddNewSearchProvider(google);
+            }
+
+            if (GetLastSearchProvider(regOptions, _searchProviders) == null)
+                regOptions.Write("SearchProvider", google.Name);
+
+            if (_appPath != "")
+            {
+                SaveSearchProvidersOptions();
+                regOptions.Write("DefaultSitesAdded", true);
+            }
+        }
+
         public void SetSearchProviders()
         {
             ctxtChooseSearch.Items.Clear();
@@ -4607,8 +4745,6 @@ namespace MC_Lyrics_Editor
 
             if (currentSearchProvider != null)
                 btnSearch.Text = "Search " + currentSearchProvider.Name;
-
-            ShowSite();
         }
 
         private SearchProvider GetLastSearchProvider(ModifyRegistry regOptions, SearchProvider[] searchProviders)

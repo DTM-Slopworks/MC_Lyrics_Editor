@@ -155,7 +155,10 @@ namespace MC_Lyrics_Editor
 
             searchString = SearchProvider.AddUrlPrefix(searchString);
 
-            brwsrLyrics.Url = new Uri(searchString);
+            if (MainInterface.NeedsOwnBrowser(searchString))
+                System.Diagnostics.Process.Start(searchString);
+            else
+                brwsrLyrics.Url = new Uri(searchString);
         }
 
         public static string HtmlEncode(string s)

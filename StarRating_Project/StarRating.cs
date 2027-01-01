@@ -36,7 +36,7 @@ namespace StarRating
             set
             {
                 this.imageEmpty = value;
-                if (imageChecked != null)
+                if (imageChecked != null && imageEmpty != null)
                 {
                     if (imageEmpty.Size.Equals(imageChecked.Size))
                     {
@@ -58,7 +58,7 @@ namespace StarRating
             set
             {
                 this.imageChecked = value;
-                if (imageEmpty != null)
+                if (imageEmpty != null && imageChecked != null)
                 {
                     if (imageEmpty.Size.Equals(imageChecked.Size))
                     {
