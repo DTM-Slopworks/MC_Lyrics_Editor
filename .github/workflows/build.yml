@@ -94,6 +94,13 @@ jobs:
         run: C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File Tests\Test-Installed.ps1
         timeout-minutes: 3
 
+      - name: Try lyrics sites in the built-in browser
+        if: always()
+        continue-on-error: true
+        shell: cmd
+        run: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -STA -ExecutionPolicy Bypass -File Tests\Try-Sites.ps1
+        timeout-minutes: 4
+
       - name: Uninstall leaves nothing behind
         shell: pwsh
         run: |

@@ -272,8 +272,21 @@ Check 'new setting wins' $registry.Read('OldSetting') 'new'
 Check 'machine-wide setting is untouched' $machine.GetValue('OLDSETTING') 'from 2.14'
 $machine.DeleteValue('OLDSETTING')
 
-# Saved sites (#3) and https (#7)
+# Sites that are there from the start
 $siteType = $type.Assembly.GetType('DTM.Utilities.SearchProvider.SearchProvider')
+Check 'starts with lyrics sites' (($plugin.SearchProviders | ForEach-Object Name) -join ', ') 'Genius, Google'
+Check 'starts with Google chosen' (Get-Field 'btnSite').Text "Site: Google $([char]0x25BE)"
+# An update from 2.15, which saved an empty list, and one with a Google that the user made
+Remove-ItemProperty "HKCU:\$options" DefaultSitesAdded -ErrorAction SilentlyContinue
+Set-Content $sites @('google', 'https://mine.example/[Name]', 'False')
+Call 'GetSearchProviders' @() | Out-Null
+Check 'an update adds only the missing sites' (($plugin.SearchProviders | ForEach-Object SearchURL | Sort-Object) -join ' ') 'https://genius.com/search?q=[Artist]+[Name] https://mine.example/[Name]'
+Set-Field '_searchProviders' ([Array]::CreateInstance($siteType, 0))
+Call 'SaveSearchProvidersOptions' @() | Out-Null
+Call 'GetSearchProviders' @() | Out-Null
+Check 'deleted sites stay deleted' (Get-Field '_searchProviders').Count 0
+
+# Saved sites (#3) and https (#7)
 foreach ($s in @('Genius', 'https://genius.com/search?q=[Artist]', $false), @('Other', 'http://example.com/[Name]', $true)) {
     Check "adds site $($s[0])" $plugin.AddNewSearchProvider([Activator]::CreateInstance($siteType, [object[]]$s)) $true
 }
@@ -297,6 +310,31 @@ $window.GetType().GetMethod('btnOK_Click', $private).Invoke($window, @($null, $n
 $typed = $plugin.SearchProviders | Where-Object Name -eq 'Typed'
 Check 'window saves the address and the box' "$($typed.SearchURL)|$($typed.StripSpaces)" 'https://typed.com/[Name]|True'
 
+# The same window at 100% and 150% display scaling, without and with its help
+foreach ($percent in 100, 150) {
+    $window = $type.Assembly.GetType('MC_Lyrics_Editor.NewSearchProvider').GetConstructor(@($type)).Invoke(@($plugin.PSObject.BaseObject))
+    $before = $window.ClientSize.Width
+    if ($percent -ne 100) { $window.Font = New-Object Drawing.Font $window.Font.FontFamily, ($window.Font.Size * $percent / 100) }
+    Check "site window grows at $percent%" ($window.ClientSize.Width -ge $before * $percent / 100 * 0.9) $true
+    $window.Show()
+    foreach ($help in 'without help', 'with help', 'without help again') {
+        [Windows.Forms.Application]::DoEvents()
+        $shown = @($window.Controls | Where-Object Visible)
+        $wrong = for ($i = 0; $i -lt $shown.Count; $i++) {
+            if (-not $window.ClientRectangle.Contains($shown[$i].Bounds)) { "$($shown[$i].Name) is outside" }
+            for ($j = $i + 1; $j -lt $shown.Count; $j++) {
+                if ($shown[$i].Bounds.IntersectsWith($shown[$j].Bounds)) { "$($shown[$i].Name) is over $($shown[$j].Name)" }
+            }
+        }
+        Check "nothing overlaps in the site window at $percent% $help" ($wrong -join ', ') ''
+        Save-Window $window "site $percent percent $help"
+        $window.GetType().GetMethod('btnHelp_Click', $private).Invoke($window, @($null, $null)) | Out-Null
+    }
+    # The last click turned the help on, and the choice is remembered
+    $window.GetType().GetMethod('btnHelp_Click', $private).Invoke($window, @($null, $null)) | Out-Null
+    $window.Close()
+}
+
 # Strip Brackets (#4)
 foreach ($f in '_brackets', '_braces', '_parenthesis') { Set-Field $f $true }
 Check 'keeps text between brackets' (Call 'DoStripBracketedText' @('[Bill] party on [Ted] dude')) ' party on  dude'
@@ -315,6 +353,56 @@ Check 'sentence case handles curly quotes' (Call 'ToSentenceCase' @("a`n$([char]
 
 # Line breaks (#6)
 Check 'fixes every kind of line break' (Call 'FixLineFeeds' @("a`nb`rc`r`nd`n`ne")) "a`r`nb`r`nc`r`nd`r`n`r`ne"
+
+# Tracks whose line breaks aren't the kind that Windows' text boxes show
+$editor = Get-Field 'txtLyricsEditor'
+function Open-Track($lyrics) {
+    $list.Items[1].Selected = $true
+    $name = (Get-Field 'txtName').Text
+    $script:track = $mc.Now.List | Where-Object Name -eq $name
+    $list.Items[0].Selected = $true
+    $track.Lyrics = $lyrics
+    $track.Fields.Remove('LTEStatus') | Out-Null
+    $list.Items[1].Selected = $true
+    [Windows.Forms.Application]::DoEvents()
+}
+function Leave-Track { $list.Items[0].Selected = $true; [Windows.Forms.Application]::DoEvents() }
+Set-Field '_saveStatus' $true
+Set-Field '_statusFieldExists' $true
+foreach ($case in @('LF', "a`nb`n`nc"), @('CR', "a`rb`r`rc"), @('CRLF', "a`r`nb`r`n`r`nc"), @('mixed', "a`nb`r`n`rc")) {
+    $kind, $lyrics = $case
+    Open-Track $lyrics
+    Check "shows $kind line breaks" $editor.Text "a`r`nb`r`n`r`nc"
+    Check "shows $kind lyrics on 4 lines" $editor.GetLineFromCharIndex($editor.TextLength) 3
+    Leave-Track
+    Check "looking at $kind lyrics doesn't change them" $track.Lyrics $lyrics
+    Check "looking at $kind lyrics doesn't mark them as updated" $track.Get('LTEStatus', $true) ''
+}
+$lf = "a`nb`n`nc"
+Open-Track $lf
+$artist = $track.Artist
+(Get-Field 'txtArtist').Text = 'Rufus'
+Leave-Track
+Check 'changing the artist is saved' $track.Artist 'Rufus'
+Check 'changing the artist leaves the lyrics alone' $track.Lyrics $lf
+$track.Artist = $artist
+Open-Track $lf
+$editor.Text += '!'
+Leave-Track
+Check 'edited lyrics are saved' $track.Lyrics "a`r`nb`r`n`r`nc!"
+Open-Track $lf
+Call 'btnFixLineFeeds_Click' @($null, $null) | Out-Null
+Leave-Track
+Check 'the Line breaks button still fixes the file' $track.Lyrics "a`r`nb`r`n`r`nc"
+Open-Track $lf
+Leave-Track
+Check 'the button only fixes the track it was used on' $track.Lyrics $lf
+Open-Track $lf
+Call 'btnFixLineFeeds_Click' @($null, $null) | Out-Null
+Call 'btnReloadLyrics_Click' @($null, $null) | Out-Null
+Check 'reloading shows line breaks' $editor.Text "a`r`nb`r`n`r`nc"
+Leave-Track
+Check 'reloading takes back the fix' $track.Lyrics $lf
 
 $form.Close()
 if ($script:failed) { Write-Host "$script:failed failed"; exit 1 }
