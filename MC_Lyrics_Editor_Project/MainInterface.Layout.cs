@@ -57,7 +57,8 @@ namespace MC_Lyrics_Editor
             statusBar.Height = Scaled(22);
 
             pnlMain.Dock = DockStyle.Fill;
-            AutoScrollMinSize = new Size(Scaled(760), Scaled(570));
+            //Windows adds the height of the status bar to this
+            AutoScrollMinSize = new Size(Scaled(760), Scaled(548));
             ResumeLayout(true);
         }
 
