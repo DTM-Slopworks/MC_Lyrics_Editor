@@ -8,7 +8,7 @@ using System.Windows.Forms;
 namespace MC_Lyrics_Editor
 {
     /*
-     * Gives the plugin's own windows, such as Options, the colors of Media Center's skin.
+     * Gives the plugin and its own windows, such as Options, the colors of Media Center's skin.
      *
      * Windows draws check boxes, group boxes and switched-off text in its own colors, so those are
      * drawn here instead. Windows' own dialogs (messages, choosing a color or a file) keep their look.
@@ -18,14 +18,17 @@ namespace MC_Lyrics_Editor
         //Give a label this tag when its color is one the user chose
         public const string ColorSample = "color sample";
 
-        private readonly List<Form> forms = new List<Form>();
+        //Give a toolbar this tag to leave it light, for pictures that can't be seen on a dark skin
+        public const string LightToolbar = "light toolbar";
+
+        private readonly List<Control> forms = new List<Control>();
         private SkinTheme theme;
 
         private Color Faded { get { return SkinTheme.Mix(theme.Back, theme.Text, 0.4); } }
         private Color Input { get { return theme.IsDark ? theme.Button : theme.Surface; } }
 
         //Colors a window now, and again whenever the skin changes while it exists
-        public void Add(Form form)
+        public void Add(Control form)
         {
             if (forms.Contains(form))
                 return;
@@ -40,7 +43,7 @@ namespace MC_Lyrics_Editor
         public void Use(SkinTheme newTheme)
         {
             theme = newTheme;
-            foreach (Form form in forms)
+            foreach (Control form in forms)
                 ColorWindow(form);
         }
 
@@ -82,7 +85,7 @@ namespace MC_Lyrics_Editor
                         if (item is ToolStripTextBox)
                             ((ToolStripTextBox)item).BorderStyle = BorderStyle.FixedSingle;
 
-                if (control is ListBox || control is TextBoxBase)
+                if (control is ListBox || control is ListView || control is TextBoxBase)
                     control.HandleCreated += delegate { ColorScrollBars(control); };
 
                 if (!(control is WebBrowser))
@@ -94,7 +97,7 @@ namespace MC_Lyrics_Editor
 
         #region Coloring
 
-        private void ColorWindow(Form form)
+        private void ColorWindow(Control form)
         {
             form.BackColor = theme.Back;
             form.ForeColor = theme.Text;
@@ -108,7 +111,7 @@ namespace MC_Lyrics_Editor
         {
             foreach (Control control in parent.Controls)
             {
-                if (control is WebBrowser)
+                if (control is WebBrowser || LightToolbar.Equals(control.Tag))
                     continue;
 
                 bool input = control is TextBoxBase || control is ComboBox || control is ListBox || control is NumericUpDown;
@@ -128,7 +131,7 @@ namespace MC_Lyrics_Editor
                 else if (control is ToolStrip)
                     ((ToolStrip)control).Renderer = renderer;
 
-                if ((control is ListBox || control is TextBoxBase) && control.IsHandleCreated)
+                if ((control is ListBox || control is ListView || control is TextBoxBase) && control.IsHandleCreated)
                     ColorScrollBars(control);
                 ColorControls(control, renderer);
             }
@@ -150,14 +153,17 @@ namespace MC_Lyrics_Editor
         private const int DWMWA_TEXT_COLOR = 36;
 
         //Windows 11 can color a title bar, Windows 10 can only make it dark, and older ones ignore this
-        private void ColorTitleBar(Form form)
+        private void ColorTitleBar(Control form)
         {
+            if (!(form is Form))
+                return;
+
             SetAttribute(form, DWMWA_USE_IMMERSIVE_DARK_MODE, theme.IsDark ? 1 : 0);
             SetAttribute(form, DWMWA_CAPTION_COLOR, ColorTranslator.ToWin32(theme.Back));
             SetAttribute(form, DWMWA_TEXT_COLOR, ColorTranslator.ToWin32(theme.Text));
         }
 
-        private static void SetAttribute(Form form, int attribute, int value)
+        private static void SetAttribute(Control form, int attribute, int value)
         {
             DwmSetWindowAttribute(form.Handle, attribute, ref value, sizeof(int));
         }
@@ -175,8 +181,13 @@ namespace MC_Lyrics_Editor
             e.Graphics.Clear(SkinTheme.Mix(theme.Back, theme.Text, 0.05));
             using (Pen pen = new Pen(theme.Button))
                 e.Graphics.DrawRectangle(pen, 0, 0, button.Width - 1, button.Height - 1);
-            TextRenderer.DrawText(e.Graphics, button.Text, button.Font, button.ClientRectangle, Faded,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+
+            //Words can only be wrapped or centered top to bottom, not both
+            TextFormatFlags format = TextFormatFlags.HorizontalCenter | TextFormatFlags.WordBreak;
+            Rectangle area = button.ClientRectangle;
+            int height = TextRenderer.MeasureText(e.Graphics, button.Text, button.Font, area.Size, format).Height;
+            area.Y = Math.Max(0, (area.Height - height) / 2);
+            TextRenderer.DrawText(e.Graphics, button.Text, button.Font, area, Faded, format);
         }
 
         private void Label_Paint(object sender, PaintEventArgs e)

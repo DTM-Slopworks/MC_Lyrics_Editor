@@ -256,8 +256,7 @@ namespace MC_Lyrics_Editor
         private void DrawButton(ToolStripItemRenderEventArgs e)
         {
             Rectangle bounds = new Rectangle(0, 0, e.Item.Width - 1, e.Item.Height - 1);
-            bool primary = "primary".Equals(e.Item.Tag);
-            Color fill = primary ? theme.Accent : theme.Button;
+            Color fill = theme.Button;
             if (!e.Item.Enabled)
                 fill = theme.Surface;
             else if (e.Item.Pressed || e.Item.Selected)
@@ -270,8 +269,7 @@ namespace MC_Lyrics_Editor
 
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
         {
-            Color enabled = "primary".Equals(e.Item.Tag) ? theme.AccentText : theme.Text;
-            Color color = e.Item.Enabled ? enabled : SkinTheme.Mix(theme.Back, theme.Text, 0.4);
+            Color color = e.Item.Enabled ? theme.Text : SkinTheme.Mix(theme.Back, theme.Text, 0.4);
             TextRenderer.DrawText(e.Graphics, e.Text, e.TextFont, e.TextRectangle, color, e.TextFormat);
         }
 

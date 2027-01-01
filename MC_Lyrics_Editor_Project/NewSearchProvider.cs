@@ -23,6 +23,8 @@ namespace MC_Lyrics_Editor
         private bool addFromLyricsBrowser;
         private bool edit;
         private bool showHelp;
+        private bool helpShown = true;
+        private int helpSpace;
 
         public NewSearchProvider(MainInterface refToMainInterface)
         {
@@ -207,32 +209,20 @@ namespace MC_Lyrics_Editor
 
         private void SetLayout(bool showHelp)
         {
-            if (showHelp)
-            {
-                this.Height = 426;
-                lblURL.Location = new Point(10, 281);
-                txtURL.Location = new Point(54, 278);
-                btnArtist.Location = new Point(54, 304);
-                btnName.Location = new Point(135, 304);
-                btnAlbum.Location = new Point(216, 304);
-                chkRemoveSpaces.Location = new Point(54, 334);
-                btnOK.Location = new Point(316, 359);
-                btnCancel.Location = new Point(397, 359);
-                pnlHelp.Visible = true;
-            }
-            else
-            {
-                this.Height = 259;
-                lblURL.Location = new Point(10, 108);
-                txtURL.Location = new Point(54, 105);
-                btnArtist.Location = new Point(54, 131);
-                btnName.Location = new Point(135, 131);
-                btnAlbum.Location = new Point(216, 131);
-                chkRemoveSpaces.Location = new Point(54, 161);
-                btnOK.Location = new Point(316, 192);
-                btnCancel.Location = new Point(397, 192);
-                pnlHelp.Visible = false;
-            }
+            //The designer's layout has the help in it. Without it, everything below moves up into its place.
+            //Distances come from the controls, because Windows' display scaling has changed them by now.
+            if (showHelp == helpShown)
+                return;
+
+            if (!showHelp)
+                helpSpace = txtURL.Top - pnlHelp.Top;
+            int move = showHelp ? helpSpace : -helpSpace;
+
+            pnlHelp.Visible = showHelp;
+            foreach (Control control in new Control[] { lblURL, txtURL, btnArtist, btnName, btnAlbum, chkRemoveSpaces, btnOK, btnCancel })
+                control.Top += move;
+            this.Height += move;
+            helpShown = showHelp;
         }
 
         private void NewSearchProvider_Load(object sender, EventArgs e)

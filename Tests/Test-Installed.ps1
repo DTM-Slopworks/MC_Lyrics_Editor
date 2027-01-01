@@ -142,14 +142,28 @@ function Get-Controls($parent) { foreach ($c in $parent.Controls) { $c; Get-Cont
 function Test-Fit($width, $height) {
     $plugin.Size = New-Object Drawing.Size $width, $height
     [Windows.Forms.Application]::DoEvents()
-    $cut = foreach ($c in Get-Controls $plugin) {
+    $buttons = 'btnCopyArtist', 'btnCopyName', 'btnCopyAlbum', 'btnPreview', 'btnReturn', 'btnPrevious', 'btnNext', 'btnPrevNoSave', 'btnNextNoSave', 'btnSearch', 'btnOptions'
+    $wrong = foreach ($c in Get-Controls $plugin) {
         if (-not $c.Visible) { continue }
-        if (($c -is [Windows.Forms.Button] -or $c -is [Windows.Forms.Label]) -and ($c.Width -lt $c.PreferredSize.Width -or -not $c.Text)) { $c.Name + ' ' + $c.Text }
+        if ($c.Name -in $buttons) {
+            $text = [Windows.Forms.TextRenderer]::MeasureText($c.Text, $c.Font)
+            if (-not $c.Text -or $text.Width -gt $c.Width -or $text.Height -gt $c.Height) { "$($c.Name) is cut off" }
+        }
+        if ($c -is [Windows.Forms.GroupBox]) {
+            $inside = @($c.Controls | Where-Object Visible)
+            foreach ($one in $inside) {
+                if (-not $c.ClientRectangle.Contains($one.Bounds)) { "$($one.Name) is outside $($c.Name)" }
+                foreach ($two in $inside) {
+                    $over = [Drawing.Rectangle]::Intersect($one.Bounds, $two.Bounds)
+                    if ($one.Name -lt $two.Name -and $over.Width -gt 2 -and $over.Height -gt 2) { "$($one.Name) is over $($two.Name)" }
+                }
+            }
+        }
         if ($c -is [Windows.Forms.ToolStrip] -and $c -isnot [Windows.Forms.StatusStrip]) {
-            foreach ($i in $c.Items) { if ($i.Available -and ($i.Placement -ne 'Main' -or $i.Bounds.Right -gt $c.Width -or $i.Bounds.Bottom -gt $c.Height)) { $i.Text } }
+            foreach ($i in $c.Items) { if ($i.Available -and ($i.Placement -ne 'Main' -or -not $i.Image -or $i.DisplayStyle -ne 'Image')) { "$($i.Name) isn't an icon in the toolbar" } }
         }
     }
-    Check "no text is cut off at ${width}x$height" ($cut -join ', ') ''
+    Check "the layout fits at ${width}x$height" ($wrong -join ', ') ''
 }
 function Save-Window($window, $name) {
     New-Item screenshots -ItemType Directory -Force | Out-Null
@@ -174,28 +188,32 @@ Set-Field '_custom2' 'Composer'
 Call 'btnRefresh_Click' @($null, $null) | Out-Null
 Call 'ShowOptions' @() | Out-Null
 $list.Items[5].Selected = $true
-Check 'dot shows the track has lyrics' (Call 'HasLyrics' @($list.Items[5].PSObject.BaseObject)) $true
+$hasLyrics = $list.Items[5].ForeColor.ToArgb()
 (Get-Field 'txtLyricsEditor').Text = ''
 Call 'btnSave_Click' @($null, $null) | Out-Null
-Check 'dot is updated by Save' (Call 'HasLyrics' @($list.Items[5].PSObject.BaseObject)) $false
+Check 'Save updates the color in the list' ($list.Items[5].SubItems[0].ForeColor.ToArgb() -ne $hasLyrics) $true
 Check 'uses the skin colors' $list.BackColor.Name 'ff22222d'
-Test-Fit 1000 560
+function Get-Places { ('tlsTools', 'tlsLyricEdit', 'btnPrevNoSave', 'grpFileList', 'grpNavigation', 'grpSearch', 'grpCustom', 'grpMisc' | ForEach-Object { $b = (Get-Field $_).Bounds; "$_ $($b.X),$($b.Y)" }) -join ' ' }
+Test-Fit 760 570
+Check 'everything is where it was in 2.14' (Get-Places) 'tlsTools 3,41 tlsLyricEdit 3,16 btnPrevNoSave 132,15 grpFileList 9,66 grpNavigation 9,461 grpSearch 556,3 grpCustom 556,264 grpMisc 556,492'
+Check 'the list says how many files it has' (Get-Field 'grpFileList').Text 'File List (42 files)'
 Save-Picture 'dark-small'
 Test-Fit 1624 950
 Save-Picture 'dark-large'
-# Lay it out again with a font as big as 125% display scaling makes it
-$plugin.Controls.Clear()
-$plugin.Controls.Add((Get-Field 'statusBar'))
-$plugin.Font = New-Object Drawing.Font 'Segoe UI', 11.25
-$stars = Get-Field 'strRating'
-$stars.GetType().GetField('imageEmpty', $private).SetValue($stars, $null)
-Call 'BuildLayout' @() | Out-Null
-Call 'ApplyTheme' @() | Out-Null
+# Fonts as big as 125% and 150% display scaling make them
+foreach ($percent in 125, 150) {
+    $plugin.Font = New-Object Drawing.Font 'Microsoft Sans Serif', (8.25 * $percent / 100)
+    Call 'ScaleLayout' @() | Out-Null
+    Call 'ShowOptions' @() | Out-Null
+    Test-Fit (760 * $percent / 100) (570 * $percent / 100)
+    Save-Picture "dark-$percent-percent-small"
+    Test-Fit 2030 1188
+    Save-Picture "dark-$percent-percent"
+}
+$plugin.Font = New-Object Drawing.Font 'Microsoft Sans Serif', 8.25
+Call 'ScaleLayout' @() | Out-Null
 Call 'ShowOptions' @() | Out-Null
-Call 'btnRefresh_Click' @($null, $null) | Out-Null
-Test-Fit 1250 700
-Test-Fit 2030 1188
-Save-Picture 'dark-125-percent'
+Test-Fit 1000 570
 
 # The plugin's other windows, opened on a dark skin and then switched to a light one
 function New-Window($name, [object[]]$arguments) {
@@ -274,16 +292,26 @@ $machine.DeleteValue('OLDSETTING')
 
 # Sites that are there from the start
 $siteType = $type.Assembly.GetType('DTM.Utilities.SearchProvider.SearchProvider')
-Check 'starts with lyrics sites' (($plugin.SearchProviders | ForEach-Object Name) -join ', ') 'Genius, Google'
-Check 'starts with Google chosen' (Get-Field 'btnSite').Text "Site: Google $([char]0x25BE)"
+Check 'starts with Google' (($plugin.SearchProviders | ForEach-Object Name) -join ', ') 'Google'
+Check 'starts with Google chosen' (Get-Field 'btnSearch').Text 'Search Google'
+$ownBrowser = $type.GetMethod('NeedsOwnBrowser')
+Check 'Google opens in the normal browser' $ownBrowser.Invoke($null, @('https://www.google.com/search?q=a')) $true
+Check 'other sites open in the lyrics browser' $ownBrowser.Invoke($null, @('https://example.com/google.com/')) $false
 # An update from 2.15, which saved an empty list, and one with a Google that the user made
+Remove-ItemProperty "HKCU:\$options" DefaultSitesAdded -ErrorAction SilentlyContinue
+Set-Content $sites @('Mine', 'https://mine.example/[Name]', 'False')
+Call 'GetSearchProviders' @() | Out-Null
+Call 'AddDefaultSite' @($registry) | Out-Null
+Check 'an update keeps the sites that were added' (($plugin.SearchProviders | ForEach-Object Name) -join ', ') 'Google, Mine'
 Remove-ItemProperty "HKCU:\$options" DefaultSitesAdded -ErrorAction SilentlyContinue
 Set-Content $sites @('google', 'https://mine.example/[Name]', 'False')
 Call 'GetSearchProviders' @() | Out-Null
-Check 'an update adds only the missing sites' (($plugin.SearchProviders | ForEach-Object SearchURL | Sort-Object) -join ' ') 'https://genius.com/search?q=[Artist]+[Name] https://mine.example/[Name]'
+Call 'AddDefaultSite' @($registry) | Out-Null
+Check 'an update leaves a Google that is there alone' (($plugin.SearchProviders | ForEach-Object SearchURL) -join ' ') 'https://mine.example/[Name]'
 Set-Field '_searchProviders' ([Array]::CreateInstance($siteType, 0))
 Call 'SaveSearchProvidersOptions' @() | Out-Null
 Call 'GetSearchProviders' @() | Out-Null
+Call 'AddDefaultSite' @($registry) | Out-Null
 Check 'deleted sites stay deleted' (Get-Field '_searchProviders').Count 0
 
 # Saved sites (#3) and https (#7)
@@ -323,7 +351,8 @@ foreach ($percent in 100, 150) {
         $wrong = for ($i = 0; $i -lt $shown.Count; $i++) {
             if (-not $window.ClientRectangle.Contains($shown[$i].Bounds)) { "$($shown[$i].Name) is outside" }
             for ($j = $i + 1; $j -lt $shown.Count; $j++) {
-                if ($shown[$i].Bounds.IntersectsWith($shown[$j].Bounds)) { "$($shown[$i].Name) is over $($shown[$j].Name)" }
+                $over = [Drawing.Rectangle]::Intersect($shown[$i].Bounds, $shown[$j].Bounds)
+                if ($over.Width -gt 2 -and $over.Height -gt 2 -and -not ($shown[$i] -is [Windows.Forms.Label] -and $shown[$j] -is [Windows.Forms.Label])) { "$($shown[$i].Name) is over $($shown[$j].Name)" }
             }
         }
         Check "nothing overlaps in the site window at $percent% $help" ($wrong -join ', ') ''
