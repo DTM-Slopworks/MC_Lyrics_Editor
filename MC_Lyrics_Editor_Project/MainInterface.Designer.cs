@@ -207,7 +207,7 @@ namespace MC_Lyrics_Editor
             // 
             // btnSearch
             // 
-            this.btnSearch.Anchor = System.Windows.Forms.AnchorStyles.None;
+            this.btnSearch.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)));
             this.btnSearch.Enabled = false;
             this.btnSearch.FlatAppearance.BorderColor = System.Drawing.Color.White;
             this.btnSearch.FlatAppearance.BorderSize = 0;
@@ -231,7 +231,7 @@ namespace MC_Lyrics_Editor
             // 
             // btnCopyArtistName
             // 
-            this.btnCopyArtistName.Anchor = System.Windows.Forms.AnchorStyles.None;
+            this.btnCopyArtistName.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left)));
             this.btnCopyArtistName.Enabled = false;
             this.btnCopyArtistName.Location = new System.Drawing.Point(10, 130);
             this.btnCopyArtistName.Name = "btnCopyArtistName";
@@ -1247,6 +1247,7 @@ namespace MC_Lyrics_Editor
             // 
             // statusBar
             // 
+            this.statusBar.AutoSize = false;
             this.statusBar.BackColor = System.Drawing.SystemColors.Control;
             this.statusBar.Items.AddRange(new System.Windows.Forms.ToolStripItem[] {
             this.lblStatus,

@@ -149,7 +149,7 @@ function Test-Fit($width, $height) {
             $text = [Windows.Forms.TextRenderer]::MeasureText($c.Text, $c.Font)
             if (-not $c.Text -or $text.Width -gt $c.Width -or $text.Height -gt $c.Height) { "$($c.Name) is cut off" }
         }
-        if ($c -is [Windows.Forms.GroupBox]) {
+        if ($c -is [Windows.Forms.GroupBox] -or $c.Name -eq 'pnlMain') {
             $inside = @($c.Controls | Where-Object Visible)
             foreach ($one in $inside) {
                 if (-not $c.ClientRectangle.Contains($one.Bounds)) { "$($one.Name) is outside $($c.Name)" }
@@ -160,7 +160,7 @@ function Test-Fit($width, $height) {
             }
         }
         if ($c -is [Windows.Forms.ToolStrip] -and $c -isnot [Windows.Forms.StatusStrip]) {
-            foreach ($i in $c.Items) { if ($i.Available -and ($i.Placement -ne 'Main' -or -not $i.Image -or $i.DisplayStyle -ne 'Image')) { "$($i.Name) isn't an icon in the toolbar" } }
+            foreach ($i in $c.Items) { if ($i.Available -and $i -isnot [Windows.Forms.ToolStripSeparator] -and ($i.Placement -ne 'Main' -or -not $i.Image -or $i.DisplayStyle -ne 'Image')) { "$($i.Name) isn't an icon in the toolbar" } }
         }
     }
     Check "the layout fits at ${width}x$height" ($wrong -join ', ') ''
@@ -185,6 +185,10 @@ foreach ($n in 1..40) {
 }
 Set-Field '_custom1' 'Album Artist'
 Set-Field '_custom2' 'Composer'
+Set-Field '_useColors' $true
+Set-Field '_colorLegend' $true
+Set-Field '_hasLyricsColor' ([Drawing.Color]::LimeGreen)
+Set-Field '_noLyricsColor' ([Drawing.Color]::OrangeRed)
 Call 'btnRefresh_Click' @($null, $null) | Out-Null
 Call 'ShowOptions' @() | Out-Null
 $list.Items[5].Selected = $true

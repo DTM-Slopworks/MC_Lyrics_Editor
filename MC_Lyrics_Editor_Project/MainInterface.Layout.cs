@@ -53,6 +53,9 @@ namespace MC_Lyrics_Editor
             strRating.ImageEmpty = ScaledImage(Properties.Resources.star_off);
             strRating.Size = strRating.GetPreferredSize(Size.Empty);
 
+            //It shrinks to nothing if Windows sizes it while it is empty
+            statusBar.Height = Scaled(22);
+
             pnlMain.Dock = DockStyle.Fill;
             AutoScrollMinSize = new Size(Scaled(760), Scaled(570));
             ResumeLayout(true);
