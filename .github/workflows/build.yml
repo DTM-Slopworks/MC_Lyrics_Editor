@@ -1,7 +1,7 @@
 name: Build installer
 
 on:
-  # Includes merges into master. Tags are left out, because their commit has already been built.
+  # Includes merges into version-2. Tags are left out, because their commit has already been built.
   push:
     branches: ['**']
   workflow_dispatch:
@@ -9,9 +9,9 @@ on:
 permissions:
   contents: read
 
-# Builds of master wait for each other, so that two of them can't pick the same version
+# Builds of version-2 wait for each other, so that two of them can't pick the same version
 concurrency:
-  group: ${{ github.ref == 'refs/heads/master' && 'master' || github.run_id }}
+  group: ${{ github.ref == 'refs/heads/version-2' && 'version-2' || github.run_id }}
 
 jobs:
   build:
@@ -38,7 +38,7 @@ jobs:
           $next = if ($last.Count) { $last.Maximum + 1 } else { 0 }
           $version = if ($next) { "$base.$next" } else { $base }
           # Test builds of other branches end in the number of their run
-          $run = if ($env:GITHUB_REF -eq 'refs/heads/master') { 0 } else { $env:GITHUB_RUN_NUMBER }
+          $run = if ($env:GITHUB_REF -eq 'refs/heads/version-2') { 0 } else { $env:GITHUB_RUN_NUMBER }
           $new = $text -replace '(?m)^(\[assembly: AssemblyFileVersion \( ")[^"]*', "`${1}$base.$next.$run"
           if ($new -eq $text -and $text -notmatch [regex]::Escape("AssemblyFileVersion ( `"$base.$next.$run`"")) { throw "File version not set in $file" }
           Set-Content $file $new -NoNewline
@@ -123,7 +123,7 @@ jobs:
           path: screenshots
 
   release:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/version-2'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -134,12 +134,17 @@ jobs:
         with:
           name: LyricsEditorSetup
 
-      # Fails if the version already has a release, and never replaces its installer
-      - name: Publish the release
+      - uses: actions/checkout@v5
+        with:
+          path: source
+
+      # Only a draft, for a person to look at and publish. Version 3 stays the latest release.
+      - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: >
           gh release create "v$VERSION" LyricsEditorSetup.exe
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"
-          --title "Lyrics Editor $VERSION" --generate-notes
+          --title "Lyrics Editor $VERSION" --notes-file source/Installer/release-notes.md
+          --draft --latest=false
